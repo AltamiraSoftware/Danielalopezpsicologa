@@ -40,7 +40,7 @@ function getGoogleConsent(consent: ConsentPreferences) {
     ad_storage: consent.marketing ? "granted" : "denied",
     analytics_storage: consent.analytics ? "granted" : "denied",
     ad_user_data: consent.marketing ? "granted" : "denied",
-    ad_personalization: consent.marketing ? "granted" : "denied",
+    ad_personalization: "denied",
     functionality_storage: "granted",
     security_storage: "granted",
   }
@@ -203,7 +203,7 @@ export function CookieConsent() {
                     <CookieToggle
                       checked={preferences.marketing}
                       title="Marketing"
-                      description="Medición de conversiones, campañas y personalización publicitaria con Google Ads."
+                      description="Medición de conversiones y campañas con Google Ads, sin personalización publicitaria."
                       onChange={(checked) => setPreferences((current) => ({ ...current, marketing: checked }))}
                     />
                     <CookieToggle
