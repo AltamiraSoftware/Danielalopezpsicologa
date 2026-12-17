@@ -58,8 +58,8 @@ const sections = [
   {
     title: "4. Cookies de marketing",
     paragraphs: [
-      "La web puede utilizar cookies o tecnologías de marketing para medir conversiones, optimizar campañas publicitarias o personalizar anuncios, siempre que el usuario lo acepte expresamente.",
-      "Si el usuario rechaza esta categoría, los consentimientos ad_storage, ad_user_data y ad_personalization permanecen en denied.",
+      "La web puede utilizar cookies o tecnologías de marketing para medir conversiones y optimizar campañas publicitarias, siempre que el usuario lo acepte expresamente. No se utiliza la señal de consentimiento para personalización publicitaria.",
+      "Si el usuario rechaza esta categoría, ad_storage y ad_user_data permanecen en denied. La señal ad_personalization permanece en denied en todo momento.",
     ],
   },
   {
@@ -77,7 +77,7 @@ const sections = [
     paragraphs: [
       "Al acceder a la web, el usuario puede aceptar, rechazar o configurar las cookies opcionales desde el banner de consentimiento.",
       "El usuario puede modificar su decisión en cualquier momento desde el enlace Configurar cookies disponible en el pie de página.",
-      "Por defecto, Google Consent Mode v2 se configura con ad_storage, analytics_storage, ad_user_data y ad_personalization en denied hasta que el usuario acepte las categorías correspondientes.",
+      "Por defecto, Google Consent Mode v2 se configura con ad_storage, analytics_storage, ad_user_data y ad_personalization en denied. Cuando el usuario acepta las categorías correspondientes, pueden actualizarse ad_storage, analytics_storage y ad_user_data; ad_personalization permanece siempre en denied.",
       "La carga de Google Maps se gestiona de forma independiente desde la categoría Mapas y contenido externo.",
     ],
   },
@@ -97,7 +97,7 @@ export default function CookiesPolicyPage() {
           <a href="/" className="text-sm font-semibold text-white/76 hover:text-white">Volver al inicio</a>
           <p className="mt-8 text-sm font-bold uppercase tracking-[0.18em] text-white/70">Política de cookies</p>
           <h1 className="mt-4 font-serif text-4xl font-semibold sm:text-5xl">Política de cookies</h1>
-          <p className="mt-4 text-lg text-white/78">Última actualización: 10 de abril de 2026</p>
+          <p className="mt-4 text-lg text-white/78">Última actualización: 17 de diciembre de 2026</p>
         </div>
       </section>
       <section className="px-4 py-12 sm:px-6 lg:px-8">
