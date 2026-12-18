@@ -554,3 +554,35 @@
     }
   }
 }
+
+/* Dejar espacio bajo los campos y enlaces cuando se navega con teclado. */
+@media (max-width: 639px) {
+  html {
+    scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-actions {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .mobile-actions .btn {
+    padding-inline: 8px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  body:has(form:focus-within) .mobile-actions {
+    display: none;
+  }
+
+  form, .glass {
+    min-width: 0;
+  }
+  .btn {
+    max-width: 100%;
+    padding-inline: 14px;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.25;
+  }
+}

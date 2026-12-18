@@ -2,7 +2,9 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { TreatmentLanding } from "@/app/tratamientos/_components/TreatmentLanding"
 import { getTreatment, treatments } from "@/app/data/treatments"
-import { danielaProfile, doctoraliaUrl, instagramUrl, siteUrl } from "@/app/data/site"
+import { pageMetadata } from "@/app/data/seo"
+import { ProfessionalSchema, provider } from "@/app/components/ProfessionalSchema"
+import { siteUrl } from "@/app/data/site"
 
 type PageProps = {
   params: Promise<{
@@ -24,34 +26,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return {}
   }
 
-  return {
-    title: treatment.metaTitle,
-    description: treatment.metaDescription,
-    alternates: {
-      canonical: treatment.path,
-    },
-    openGraph: {
-      title: treatment.metaTitle,
-      description: treatment.metaDescription,
-      url: treatment.path,
-      type: "website",
-      locale: "es_ES",
-      images: [
-        {
-          url: "/opengraph-image.png",
-          width: 1200,
-          height: 630,
-          alt: `${treatment.navLabel} con Daniela López`,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: treatment.metaTitle,
-      description: treatment.metaDescription,
-      images: ["/opengraph-image.png"],
-    },
-  }
+  return pageMetadata(treatment.path, treatment.metaTitle, treatment.metaDescription)
 }
 
 function TreatmentJsonLd({ slug }: { slug: string }) {
@@ -70,14 +45,7 @@ function TreatmentJsonLd({ slug }: { slug: string }) {
     url: absoluteUrl,
     serviceType: treatment.serviceType,
     areaServed: "Madrid",
-    provider: {
-      "@type": "Person",
-      name: danielaProfile.name,
-      jobTitle: danielaProfile.role,
-      identifier: `Colegiada ${danielaProfile.collegiateNumber}`,
-      telephone: danielaProfile.phone,
-      sameAs: [instagramUrl, doctoraliaUrl],
-    },
+    provider,
   }
   const faqPage = {
     "@context": "https://schema.org",
@@ -129,6 +97,7 @@ export default async function TreatmentPage({ params }: PageProps) {
 
   return (
     <>
+      <ProfessionalSchema />
       <TreatmentJsonLd slug={slug} />
       <TreatmentLanding treatment={treatment} />
     </>
