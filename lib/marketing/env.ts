@@ -40,7 +40,8 @@ export type MarketingEnv = {
 type FieldSpec = {
   key: keyof MarketingEnv
   env: readonly string[]
-  capability: Capability
+  /** Capacidades que necesitan esta variable (las credenciales de Google las comparten GA4 y Ads). */
+  capability: readonly Capability[]
   required: boolean
   validate?: (value: string) => string | null
 }
@@ -53,79 +54,85 @@ const FIELDS: readonly FieldSpec[] = [
   {
     key: 'supabaseUrl',
     env: ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL'],
-    capability: 'supabase',
+    capability: ['supabase'],
     required: true,
     validate: (value) => (isHttpsUrl(value) ? null : 'debe ser una URL https'),
   },
   {
     key: 'supabaseSecretKey',
     env: ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY'],
-    capability: 'supabase',
+    capability: ['supabase'],
     required: true,
     validate: (value) => (value.length >= 20 ? null : 'demasiado corta para ser una clave de servicio'),
   },
   {
     key: 'googleProjectId',
     env: ['GOOGLE_CLOUD_PROJECT_ID'],
-    capability: 'ga4',
+    capability: ['ga4', 'ads'],
     required: false,
   },
   {
     key: 'googleClientEmail',
     env: ['GOOGLE_SERVICE_ACCOUNT_EMAIL'],
-    capability: 'ga4',
+    capability: ['ga4', 'ads'],
     required: true,
     validate: (value) => (/^[^@\s]+@[^@\s]+\.iam\.gserviceaccount\.com$/.test(value) ? null : 'no parece una cuenta de servicio'),
   },
   {
     key: 'googlePrivateKey',
     env: ['GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'],
-    capability: 'ga4',
+    capability: ['ga4', 'ads'],
     required: true,
     validate: (value) => (looksLikePem(value) ? null : 'no parece una clave PEM'),
   },
   {
     key: 'ga4PropertyId',
     env: ['GA4_PROPERTY_ID'],
-    capability: 'ga4',
+    capability: ['ga4'],
     required: true,
     validate: (value) => (isDigits(value) ? null : 'debe ser el ID numérico de la propiedad (no el G-XXXX)'),
   },
   {
     key: 'adsCustomerId',
     env: ['GOOGLE_ADS_CUSTOMER_ID'],
-    capability: 'ads',
+    capability: ['ads'],
     required: true,
     validate: (value) => (isDigits(value) ? null : 'debe ir sin guiones'),
   },
   {
     key: 'adsDeveloperToken',
     env: ['GOOGLE_ADS_DEVELOPER_TOKEN'],
-    capability: 'ads',
+    capability: ['ads'],
     required: true,
   },
   {
     key: 'adsLoginCustomerId',
     env: ['GOOGLE_ADS_LOGIN_CUSTOMER_ID'],
-    capability: 'ads',
+    capability: ['ads'],
     required: false,
     validate: (value) => (isDigits(value) ? null : 'debe ir sin guiones'),
   },
   {
     key: 'cronSecret',
     env: ['CRON_SECRET'],
-    capability: 'cron',
+    capability: ['cron'],
     required: true,
   },
   {
     key: 'vercelEnv',
     env: ['VERCEL_ENV'],
-    capability: 'cron',
+    capability: ['cron'],
     required: false,
   },
 ]
 
-/** Quita comillas envolventes y convierte los `\n` literales de un .env en saltos reales. */
+/**
+ * Quita comillas envolventes y convierte los `\n` literales de un .env en saltos
+ * reales. También deshace `\u005c` (barra invertida escapada), que es como llega
+ * a veces la clave privada del service account al pegarla desde un JSON: el
+ * resultado sería `\u005cn` en vez de un salto de línea y OpenSSL no sabría
+ * decodificar la clave.
+ */
 export function unescapeEnvValue(value: string): string {
   let result = value.trim()
   if (
@@ -134,7 +141,11 @@ export function unescapeEnvValue(value: string): string {
   ) {
     result = result.slice(1, -1)
   }
-  return result.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\t/g, '\t')
+  return result
+    .replace(/\\u005c/gi, '\\')
+    .replace(/\\r\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\\t/g, '\t')
 }
 
 function readField(source: EnvSource, spec: FieldSpec): { value: string | null; from: string | null } {
@@ -218,7 +229,7 @@ export function getMarketingEnv(
   const { env, missing, problems } = resolveMarketingEnv(options.source ?? process.env)
 
   const requiredFor = (capability: Capability) =>
-    FIELDS.filter((spec) => spec.capability === capability && spec.required).map((spec) => spec.env[0])
+    FIELDS.filter((spec) => spec.capability.includes(capability) && spec.required).map((spec) => spec.env[0])
 
   const neededNames = new Set(need.flatMap(requiredFor))
   const missingNeeded = missing.filter((name) => neededNames.has(name))
@@ -253,7 +264,7 @@ export function fingerprintOf(value: string): string {
 
 export type EnvReportEntry = {
   variable: string
-  capability: Capability
+  capability: readonly Capability[]
   present: boolean
   required: boolean
   fingerprint: string | null

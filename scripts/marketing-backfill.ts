@@ -49,7 +49,7 @@ function printPendingVariables(): void {
   const missing = describeMarketingEnv(process.env).filter((entry) => entry.required && !entry.present)
   if (missing.length === 0) return
   process.stderr.write(
-    `Variables de entorno pendientes: ${missing.map((entry) => `${entry.variable} [${entry.capability}]`).join(', ')}\n`,
+    `Variables de entorno pendientes: ${missing.map((entry) => `${entry.variable} [${entry.capability.join(', ')}]`).join(', ')}\n`,
   )
   process.stderr.write(`Se leen de: ${DEFAULT_ENV_FILES.join(', ')}\n`)
 }

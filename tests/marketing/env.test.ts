@@ -73,6 +73,20 @@ describe('validación diferida por capacidad', () => {
     expect(error.message).toContain('GOOGLE_ADS_DEVELOPER_TOKEN')
   })
 
+  it('una ejecución de Ads también exige las credenciales de la cuenta de servicio', () => {
+    const error = failure(() =>
+      getMarketingEnv({
+        need: ['ads'],
+        source: { GOOGLE_ADS_CUSTOMER_ID: '3691052546', GOOGLE_ADS_DEVELOPER_TOKEN: 'token-de-prueba' },
+      }),
+    )
+    expect(error.code).toBe('CONFIG_MISSING')
+    expect(error.message).toContain('GOOGLE_SERVICE_ACCOUNT_EMAIL')
+    expect(error.message).toContain('GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY')
+    // El ID de propiedad de GA4 solo lo necesita GA4.
+    expect(error.message).not.toContain('GA4_PROPERTY_ID')
+  })
+
   it('el cron exige CRON_SECRET', () => {
     const error = failure(() => getMarketingEnv({ need: ['cron'], source: {} }))
     expect(error.code).toBe('CONFIG_MISSING')
@@ -152,6 +166,24 @@ describe('lectura de ficheros de entorno', () => {
     expect(parsed.sin_separador).toBeUndefined()
     expect(unescapeEnvValue(parsed.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY)).toBe('linea1\nlinea2')
     expect(unescapeEnvValue(parsed.SUPABASE_SECRET_KEY)).toBe('abc')
+  })
+
+  it('reconstruye un PEM pegado desde un JSON (saltos como `\\u005cn`)', () => {
+    const escaped = '-----BEGIN PRIVATE KEY-----\\u005cnMIIEvQIBADAN\\u005cn-----END PRIVATE KEY-----'
+    const pem = unescapeEnvValue(escaped)
+    expect(pem.split('\n')).toEqual(['-----BEGIN PRIVATE KEY-----', 'MIIEvQIBADAN', '-----END PRIVATE KEY-----'])
+    expect(pem).not.toContain('u005c')
+
+    // El PEM también puede llegar con `\n` normales o entre comillas.
+    expect(unescapeEnvValue('"a\\nb"')).toBe('a\nb')
+    expect(unescapeEnvValue("'a\\nb'")).toBe('a\nb')
+
+    // Y el entorno lo entrega ya listo para OpenSSL.
+    const env = getMarketingEnv({
+      need: ['ga4'],
+      source: { ...GA4_ENV, GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: escaped },
+    })
+    expect(env.googlePrivateKey?.split('\n')).toHaveLength(3)
   })
 
   it('carga los ficheros sin pisar lo ya definido y sin exponer valores', () => {

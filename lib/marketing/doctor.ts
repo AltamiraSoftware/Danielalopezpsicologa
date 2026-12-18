@@ -62,14 +62,16 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
       detail:
         loaded.length === 0
           ? `no se encontró ninguno de: ${(options.envFiles ?? DEFAULT_ENV_FILES).join(', ')}`
-          : loaded.map((file) => `${file} (${file.keys.length} claves)`).join(', '),
+          : loaded.map((file) => `${file.file} (${file.keys.length} claves)`).join(', '),
     })
   }
 
   const resolution = resolveMarketingEnv(env)
   const needed = new Set(capabilitiesFor(source, false))
   const missing = resolution.missing.filter((name) =>
-    describeMarketingEnv(env).some((entry) => entry.variable === name && needed.has(entry.capability)),
+    describeMarketingEnv(env).some(
+      (entry) => entry.variable === name && entry.capability.some((capability) => needed.has(capability)),
+    ),
   )
   checks.push({
     name: 'variables de entorno',

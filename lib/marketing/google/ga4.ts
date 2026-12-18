@@ -130,10 +130,12 @@ export type Ga4ClientOptions = {
 
 const DEFAULT_BASE_URL = 'https://analyticsdata.googleapis.com/v1beta'
 
+/** Mensaje limpio de un error de Google: `message` y, si viene, el `status`. */
 function errorMessage(payload: unknown, fallback: string): string {
   if (payload && typeof payload === 'object' && 'error' in payload) {
-    const error = (payload as { error?: { message?: string } }).error
-    if (error?.message) return error.message
+    const error = (payload as { error?: { message?: string; status?: string } }).error
+    const parts = [error?.message, error?.status ? `(${error.status})` : null].filter(Boolean)
+    if (parts.length > 0) return parts.join(' ')
   }
   return fallback
 }
@@ -290,10 +292,23 @@ export function createGa4Client(options: Ga4ClientOptions): Ga4Client {
       async () => {
         const result = await options.fetch(`${baseUrl}/${property}/metadata`, { method: 'GET' })
         if (!result.ok) {
-          throw new MarketingError('API_ERROR', `GA4 metadata ${result.status}`, {
-            retryable: isRetryableHttpStatus(result.status),
-            details: { status: result.status },
-          })
+          // Se lee el cuerpo para poder decir POR QUÉ falla (permisos, API no
+          // habilitada, propiedad inexistente) sin volcar la respuesta entera.
+          const text = await result.text().catch(() => '')
+          let payload: unknown = null
+          try {
+            payload = JSON.parse(text)
+          } catch {
+            payload = null
+          }
+          throw new MarketingError(
+            result.status === 429 ? 'API_LIMIT' : 'API_ERROR',
+            `GA4 metadata ${result.status}: ${errorMessage(payload, text.slice(0, 200))}`,
+            {
+              retryable: isRetryableHttpStatus(result.status),
+              details: { status: result.status },
+            },
+          )
         }
         return (await result.json()) as {
           dimensions?: Array<{ apiName?: string }>
