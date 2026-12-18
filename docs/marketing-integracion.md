@@ -83,6 +83,9 @@ por valor.
   ni el cambio de horario ni un reintento con retraso se descartan: la
   idempotencia la dan `run_id` y `mkt_publish`.
 
+Detalle de la revisión de seguridad, duración, concurrencia, reintentos y
+verificación: [`docs/marketing-cron-revision.md`](./marketing-cron-revision.md).
+
 ## Cómo se publican los datos
 
 1. Se crea `mkt_runs` en `running` **antes** de leer la API.
@@ -129,7 +132,7 @@ Huecos previstos por el contrato y cómo se tratan:
 ## Pruebas
 
 ```bash
-npm test                       # 123 pruebas en 14 ficheros (11 de marketing)
+npm test                       # 130 pruebas en 14 ficheros (11 de marketing)
 npm run build
 ```
 

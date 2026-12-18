@@ -276,6 +276,47 @@ describe('syncDataset: huecos y errores del contrato', () => {
     expect(runs[0].is_current).toBe(false)
   })
 
+  it('un fallo parcial conserva la versión anterior vigente y la vista no cambia', async () => {
+    const harness = await createHarness()
+    afterAll(() => harness.close())
+
+    // 1) Versión buena publicada y vigente.
+    const good = await syncDataset(
+      context(harness, { fetch: async () => ({ rows: [pageRow('/', '40')] }) }),
+      DATASETS.ga4_pages,
+      DAY,
+    )
+    expect(good.status).toBe('success')
+
+    const before = await harness.rows<{ page_path: string; views: string; run_id: number }>(
+      'select page_path, views, run_id from public.mkt_v_ga4_pages order by page_path',
+    )
+
+    // 2) Relectura que falla a mitad de escritura (segunda fila demasiado larga).
+    const broken = await syncDataset(
+      context(harness, { fetch: async () => ({ rows: [pageRow('/', '99'), pageRow(`/${'x'.repeat(300)}`, '1')] }) }, { batchSize: 1 }),
+      DATASETS.ga4_pages,
+      DAY,
+    )
+    expect(broken.status).toBe('partial')
+    expect(broken.written).toBe(1)
+
+    const runs = await runsOf(harness, 'ga4_pages')
+    expect(runs).toHaveLength(2)
+    // El run parcial no es vigente y el bueno sigue siéndolo.
+    expect(runs.find((run) => run.id === broken.runId)?.is_current).toBe(false)
+    expect(runs.find((run) => run.id === good.runId)?.is_current).toBe(true)
+    expect(runs.filter((run) => run.is_current)).toHaveLength(1)
+
+    // La vista sirve la versión buena: los datos no se han pisado con el parcial.
+    const after = await harness.rows<{ page_path: string; views: string; run_id: number }>(
+      'select page_path, views, run_id from public.mkt_v_ga4_pages order by page_path',
+    )
+    expect(after).toEqual(before)
+    expect(Number(after[0].views)).toBe(40)
+    expect(Number(after[0].run_id)).toBe(Number(good.runId))
+  })
+
   it('un fallo de lectura antes de escribir cierra el run como error', async () => {
     const harness = await createHarness()
     afterAll(() => harness.close())

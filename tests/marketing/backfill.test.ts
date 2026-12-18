@@ -355,3 +355,74 @@ describe('runIncremental (ventana diaria)', () => {
     expect(summaries.every((summary) => summary.ok)).toBe(true)
   })
 })
+
+describe('runIncremental a través del cambio de horario (DST)', () => {
+  /**
+   * La ventana diaria debe releer exactamente los últimos 3 días cerrados de
+   * GA4 y 7 de Ads aunque el cron caiga a caballo del cambio de horario. El
+   * cron corre siempre en UTC (`15 4 * * *`); en Madrid eso son las 05:15 en
+   * invierno y las 06:15 en verano, pero el día local (y por tanto el rango)
+   * no puede desplazarse un día.
+   */
+  const windowDays = async (now: Date) => {
+    const harness = await createHarness()
+    const seen: Array<{ dataset: DatasetName; day: string }> = []
+    const fetcher: DatasetFetcher = {
+      async preflight(descriptor) {
+        return descriptor.requiresCurrency ? { currency: 'EUR', timeZone: TZ } : {}
+      },
+      async fetch(descriptor, day) {
+        seen.push({ dataset: descriptor.dataset, day })
+        return { rows: [] }
+      },
+    }
+    const summaries = await runIncremental({ runtime: fakeRuntime(harness, fetcher), now })
+    await harness.close()
+    const daysOf = (source: DataSource) =>
+      Array.from(new Set(seen.filter((entry) => DATASETS[entry.dataset].source === source).map((entry) => entry.day)))
+    return { summaries, ga4: daysOf('ga4'), ads: daysOf('google_ads') }
+  }
+
+  it('adelanto de marzo (2026-03-29): el 29 corre a las 06:15 locales y relee 3/7 días', async () => {
+    // 04:15 UTC del 29 de marzo = 06:15 CEST del 29 (el adelanto fue a las 02:00).
+    const { summaries, ga4, ads } = await windowDays(new Date('2026-03-29T04:15:00Z'))
+
+    expect(summaries.map((summary) => summary.days)).toEqual([3, 7])
+    expect(summaries.every((summary) => summary.ok)).toBe(true)
+    expect(ga4).toEqual(['2026-03-26', '2026-03-27', '2026-03-28'])
+    expect(ads).toEqual([
+      '2026-03-22',
+      '2026-03-23',
+      '2026-03-24',
+      '2026-03-25',
+      '2026-03-26',
+      '2026-03-27',
+      '2026-03-28',
+    ])
+  })
+
+  it('atraso de octubre (2026-10-25): el 25 corre a las 05:15 locales y relee 3/7 días', async () => {
+    // 04:15 UTC del 25 de octubre = 05:15 CET del 25 (el atraso fue a la 01:00 UTC).
+    const { summaries, ga4, ads } = await windowDays(new Date('2026-10-25T04:15:00Z'))
+
+    expect(summaries.map((summary) => summary.days)).toEqual([3, 7])
+    expect(summaries.every((summary) => summary.ok)).toBe(true)
+    expect(ga4).toEqual(['2026-10-22', '2026-10-23', '2026-10-24'])
+    expect(ads).toEqual([
+      '2026-10-18',
+      '2026-10-19',
+      '2026-10-20',
+      '2026-10-21',
+      '2026-10-22',
+      '2026-10-23',
+      '2026-10-24',
+    ])
+  })
+
+  it('la víspera del cambio (madrugada UTC) tampoco desplaza el día local', async () => {
+    // 00:30 UTC del 29 de marzo ya es 02:30 locales del 29: la ventana sigue
+    // terminando en el 28, no en el 27.
+    const { ga4 } = await windowDays(new Date('2026-03-29T00:30:00Z'))
+    expect(ga4).toEqual(['2026-03-26', '2026-03-27', '2026-03-28'])
+  })
+})
