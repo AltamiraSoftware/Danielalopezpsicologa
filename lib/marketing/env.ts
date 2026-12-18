@@ -20,7 +20,7 @@ assertServerOnly('lib/marketing/env.ts')
 
 export type EnvSource = Record<string, string | undefined>
 
-export type Capability = 'supabase' | 'ga4' | 'ads' | 'cron'
+export type Capability = 'supabase' | 'ga4' | 'ads'
 
 export type MarketingEnv = {
   supabaseUrl: string | null
@@ -33,8 +33,6 @@ export type MarketingEnv = {
   adsDeveloperToken: string | null
   adsLoginCustomerId: string | null
   timeZone: string
-  cronSecret: string | null
-  vercelEnv: string | null
 }
 
 type FieldSpec = {
@@ -167,18 +165,6 @@ const FIELDS: readonly FieldSpec[] = [
     required: false,
     validate: (value) => (isDigits(value) ? null : 'debe ir sin guiones'),
   },
-  {
-    key: 'cronSecret',
-    env: ['CRON_SECRET'],
-    capability: ['cron'],
-    required: true,
-  },
-  {
-    key: 'vercelEnv',
-    env: ['VERCEL_ENV'],
-    capability: ['cron'],
-    required: false,
-  },
 ]
 
 /**
@@ -238,8 +224,6 @@ export function resolveMarketingEnv(source: EnvSource = process.env): EnvResolut
     adsDeveloperToken: null,
     adsLoginCustomerId: null,
     timeZone: DEFAULT_TZ,
-    cronSecret: null,
-    vercelEnv: null,
   }
   const missing: string[] = []
   const problems: EnvProblem[] = []

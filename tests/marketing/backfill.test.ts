@@ -142,8 +142,6 @@ function fakeRuntime(harness: Harness | null, fetcher: DatasetFetcher, over: Par
     adsDeveloperToken: null,
     adsLoginCustomerId: null,
     timeZone: TZ,
-    cronSecret: null,
-    vercelEnv: null,
   }
   return {
     env,

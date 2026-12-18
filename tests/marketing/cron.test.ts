@@ -1,100 +1,19 @@
 // @vitest-environment node
 /**
- * Puerta del cron: secreto en tiempo constante, solo producción, sin exigir la
- * hora local (una única ejecución diaria en UTC) y ventana de relectura.
+ * Cron de sincronización: ventana de relectura (3 días GA4 / 7 Ads, respetando
+ * el cambio de horario) y concurrencia. Desde la migración a Vercel Schedules
+ * el endpoint es una función privada, así que la autenticación por secreto ya
+ * no vive aquí (véase `tests/marketing/schedules-config.test.ts`).
  */
 
 import { describe, expect, it } from 'vitest'
 
-import {
-  ADS_DAYS,
-  GA4_DAYS,
-  evaluateCronGate,
-  readProvidedSecret,
-  runCronSync,
-  secretMatches,
-} from '../../lib/marketing/cron'
+import { ADS_DAYS, GA4_DAYS, runCronSync } from '../../lib/marketing/cron'
 import { createMemoryLogger } from '../../lib/marketing/logger'
 import type { MarketingEnv } from '../../lib/marketing/env'
 import type { Runtime } from '../../lib/marketing/runtime'
 import type { DatasetFetcher } from '../../lib/marketing/sync'
 import { createHarness } from './helpers/pglite'
-
-const SECRET = 'secreto-de-prueba-0123456789'
-
-describe('secretMatches', () => {
-  it('compara sin filtrar contenido ni longitud', () => {
-    expect(secretMatches(SECRET, SECRET)).toBe(true)
-    expect(secretMatches('otro', SECRET)).toBe(false)
-    expect(secretMatches('', SECRET)).toBe(false)
-    expect(secretMatches(null, SECRET)).toBe(false)
-    expect(secretMatches(undefined, SECRET)).toBe(false)
-    expect(secretMatches(SECRET, `${SECRET}x`)).toBe(false)
-  })
-})
-
-describe('readProvidedSecret', () => {
-  it('acepta `Authorization: Bearer` (Vercel) y `x-cron-secret`', () => {
-    expect(readProvidedSecret(new Headers({ authorization: `Bearer ${SECRET}` }))).toBe(SECRET)
-    expect(readProvidedSecret(new Headers({ x_cron_secret: SECRET }))).toBeNull()
-    expect(readProvidedSecret(new Headers({ 'x-cron-secret': SECRET }))).toBe(SECRET)
-    expect(readProvidedSecret(new Headers({}))).toBeNull()
-    expect(readProvidedSecret(new Headers({ authorization: 'Basic abc' }))).toBeNull()
-  })
-})
-
-describe('evaluateCronGate', () => {
-  it('sin CRON_SECRET configurado responde 500', () => {
-    expect(evaluateCronGate({ secret: null, providedSecret: SECRET })).toEqual({
-      ok: false,
-      status: 500,
-      error: 'CRON_SECRET no configurado',
-    })
-  })
-
-  it('con un secreto distinto responde 401', () => {
-    const decision = evaluateCronGate({ secret: SECRET, providedSecret: 'otro', vercelEnv: 'production' })
-    expect(decision).toMatchObject({ ok: false, status: 401 })
-  })
-
-  it('fuera de producción responde 403 salvo con la excepción local', () => {
-    expect(evaluateCronGate({ secret: SECRET, providedSecret: SECRET, vercelEnv: 'preview' })).toMatchObject({
-      ok: false,
-      status: 403,
-    })
-    expect(
-      evaluateCronGate({ secret: SECRET, providedSecret: SECRET, vercelEnv: null, allowOverride: true }),
-    ).toEqual({ ok: true, skipped: false })
-  })
-
-  it('en producción y con el secreto correcto deja pasar, sin mirar la hora', () => {
-    // Una única ejecución diaria (`15 4 * * *`): no hay comprobación de hora
-    // local, así que ni el cambio de horario ni un reintento con retraso se
-    // descartan, y la puerta no devuelve ninguna razón de omisión.
-    const decision = evaluateCronGate({ secret: SECRET, providedSecret: SECRET, vercelEnv: 'production' })
-    expect(decision).toEqual({ ok: true, skipped: false })
-    expect(decision).not.toHaveProperty('reason')
-  })
-
-  it('Preview (VERCEL_ENV=preview) queda bloqueado con 403 aunque el secreto sea correcto', () => {
-    // Es la primera barrera del endpoint: si no pasa la puerta, no se construye
-    // el runtime y nunca se llega a crear el cliente de Supabase (service_role),
-    // así que un despliegue de Preview no puede escribir en la base real.
-    expect(
-      evaluateCronGate({ secret: SECRET, providedSecret: SECRET, vercelEnv: 'preview' }),
-    ).toEqual({ ok: false, status: 403, error: 'solo se ejecuta en producción' })
-    // Con la excepción local explícita sí pasa (uso manual controlado); por
-    // defecto `MARKETING_CRON_ALLOW_LOCAL` no está definida → `allowOverride`
-    // llega como `false`/undefined y Preview sigue bloqueado.
-    expect(evaluateCronGate({ secret: SECRET, providedSecret: SECRET, vercelEnv: 'preview', allowOverride: false })).toMatchObject(
-      { ok: false, status: 403 },
-    )
-    expect(evaluateCronGate({ secret: SECRET, providedSecret: SECRET, vercelEnv: 'development' })).toMatchObject({
-      ok: false,
-      status: 403,
-    })
-  })
-})
 
 describe('runCronSync', () => {
   it('relee las ventanas de 3 y 7 días y publica en Supabase (PGlite)', async () => {
@@ -111,8 +30,6 @@ describe('runCronSync', () => {
       adsDeveloperToken: null,
       adsLoginCustomerId: null,
       timeZone: 'Europe/Madrid',
-      cronSecret: SECRET,
-      vercelEnv: 'production',
     }
 
     const fetcher: DatasetFetcher = {
@@ -254,7 +171,5 @@ function envFor(): MarketingEnv {
     adsDeveloperToken: null,
     adsLoginCustomerId: null,
     timeZone: 'Europe/Madrid',
-    cronSecret: SECRET,
-    vercelEnv: 'production',
   }
 }

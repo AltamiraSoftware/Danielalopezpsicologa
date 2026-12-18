@@ -1,8 +1,15 @@
 {
-  "crons": [
-    {
-      "path": "/api/cron/marketing-sync",
-      "schedule": "15 4 * * *"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/cron/marketing-sync/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
-  ]
+  },
+  "schedules": {
+    "marketing-sync": {
+      "schedule": "15 4 * * *",
+      "timezone": "UTC",
+      "function": "api/cron/marketing-sync"
+    }
+  }
 }

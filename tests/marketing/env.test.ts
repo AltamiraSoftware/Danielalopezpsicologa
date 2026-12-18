@@ -100,12 +100,6 @@ describe('validación diferida por capacidad', () => {
     expect(error.message).not.toContain('GA4_PROPERTY_ID')
   })
 
-  it('el cron exige CRON_SECRET', () => {
-    const error = failure(() => getMarketingEnv({ need: ['cron'], source: {} }))
-    expect(error.code).toBe('CONFIG_MISSING')
-    expect(error.message).toContain('CRON_SECRET')
-  })
-
   it('rechaza el ID de medición de GA4 en vez del numérico de la propiedad', () => {
     const error = failure(() =>
       getMarketingEnv({ need: ['ga4'], source: { ...GA4_ENV, GA4_PROPERTY_ID: 'G-ZLDVM6LPB4' } }),
@@ -153,8 +147,7 @@ describe('informe de entorno sin secretos', () => {
   it('marca como ausentes las variables que no están', () => {
     const report = describeMarketingEnv(GA4_ENV)
     expect(report.find((entry) => entry.variable === 'GA4_PROPERTY_ID')?.present).toBe(true)
-    expect(report.find((entry) => entry.variable === 'CRON_SECRET')?.present).toBe(false)
-    expect(report.find((entry) => entry.variable === 'CRON_SECRET')?.required).toBe(true)
+    expect(report.find((entry) => entry.variable === 'GOOGLE_ADS_CUSTOMER_ID')?.present).toBe(false)
   })
 })
 

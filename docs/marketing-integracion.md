@@ -61,7 +61,6 @@ Opciones: `--source=ga4 | google_ads | ads | all | <dataset>`, `--from`, `--to`
 | `GOOGLE_ADS_DEVELOPER_TOKEN` | Ads | **no** (obsoleto desde el 9-sep-2026) |
 | `GOOGLE_ADS_CUSTOMER_ID` | Ads | sí (sin guiones) |
 | `GOOGLE_ADS_LOGIN_CUSTOMER_ID` | Ads | solo con cuenta gestora (MCC) |
-| `CRON_SECRET` | cron | sí |
 | `MARKETING_TZ` | — | no (por defecto `Europe/Madrid`) |
 
 La validación es **diferida por capacidad**: un `--dry-run` de GA4 funciona sin
@@ -74,7 +73,8 @@ por valor.
 
 ## Sincronización diaria
 
-`app/api/cron/marketing-sync` (solo producción, protegido con `CRON_SECRET`):
+`app/api/cron/marketing-sync`, como **Vercel Schedule sobre una función
+privada** (sin URL pública y sin secreto que mantener):
 
 - **GA4:** relee 3 días cerrados (la atribución se ajusta tarde).
 - **Ads:** relee 7 días cerrados (las conversiones se atribuyen con retraso).
@@ -132,7 +132,7 @@ Huecos previstos por el contrato y cómo se tratan:
 ## Pruebas
 
 ```bash
-npm test                       # 130 pruebas en 14 ficheros (11 de marketing)
+npm test                       # 126 pruebas en 15 ficheros (12 de marketing)
 npm run build
 ```
 
