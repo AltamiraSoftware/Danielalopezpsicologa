@@ -8,18 +8,27 @@
     "start": "next start",
     "test": "vitest run",
     "predev": "node scripts/generate-og.mjs",
-    "prebuild": "node scripts/generate-og.mjs"
+    "prebuild": "node scripts/generate-og.mjs",
+    "marketing:types": "node scripts/generate-marketing-types.mjs",
+    "marketing:types:check": "node scripts/generate-marketing-types.mjs --check",
+    "marketing:contract": "tsx scripts/verify-contract-sql.ts",
+    "marketing:doctor": "tsx scripts/marketing-doctor.ts",
+    "marketing:backfill": "tsx scripts/marketing-backfill.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "@vercel/analytics": "^1.6.1",
+    "google-auth-library": "^9.15.1",
     "lucide-react": "^0.564.0",
     "next": "16.2.4",
     "react": "^19",
     "react-dom": "^19",
     "resend": "^6.12.3",
+    "server-only": "^0.0.1",
     "sharp": "^0.34.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4.2.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
@@ -30,6 +39,7 @@
     "jsdom": "^29.1.1",
     "postcss": "^8.5",
     "tailwindcss": "^4.2.0",
+    "tsx": "^4.23.16",
     "typescript": "5.7.3",
     "vitest": "^4.1.12"
   }
