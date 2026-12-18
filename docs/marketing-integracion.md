@@ -109,6 +109,16 @@ el contrato real: ejercitan triggers, RLS, `mkt_publish`, concurrencia, cambios 
 hora, paginación y clasificación de términos sin tocar la base de datos real ni
 necesitar credenciales.
 
+## Problemas frecuentes
+
+| Síntoma | Causa y solución |
+| --- | --- |
+| `GA4 metadata 403 … PERMISSION_DENIED` | La cuenta de servicio no tiene acceso a la propiedad: añádela como **Lector** en GA4 → Administrar → Acceso a la propiedad (el ID debe ser el numérico, no el `G-…`). |
+| `error:1E08010C:DECODER routines::unsupported` | La clave privada llegó con los saltos escapados (`\u005cn`). El cargador de entorno los reconstruye; si persiste, revisa que el valor no esté truncado. |
+| `NEXT_PUBLIC_SUPABASE_URL: debe ser una URL https` | Falta la URL del proyecto (`https://<ref>.supabase.co`). No es la clave: `SUPABASE_SECRET_KEY` es otra variable y debe ser la clave **secreta**, no la publicable. |
+| `faltan variables de entorno para ads: GOOGLE_ADS_DEVELOPER_TOKEN` | Falta el token de desarrollador de Google Ads. |
+| `REVIEW_EMPTY` en un día concreto | La API devolvió un resultado vacío y ya había datos publicados: no se pisa lo bueno. Repite con `--force` solo si estás seguro. |
+
 ## Pendiente de la infraestructura (fuera del código)
 
 - Aplicar `docs/Daniela_v2.sql` en el Supabase real.
