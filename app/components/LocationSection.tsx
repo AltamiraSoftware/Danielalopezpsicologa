@@ -26,8 +26,7 @@ export function LocationSection({ page = "landing", whatsappHref = whatsappUrl }
               </div>
               <div>
                 <p className="font-medium text-marino">Dirección</p>
-                <p className="text-texto-2">C. de Marcenado, 14, Despacho 2</p>
-                <p className="text-texto-2">Chamartín, 28002 Madrid</p>
+                <p className="text-texto-2">{address}</p>
                 <p className="mt-1 text-sm text-texto-3">Consulta independiente dentro del centro Psicotep</p>
               </div>
             </div>

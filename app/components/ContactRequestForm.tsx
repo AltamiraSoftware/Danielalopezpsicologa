@@ -44,6 +44,7 @@ export function ContactRequestForm({
   page?: string
   source?: string
 }) {
+  const forFamily = page === "tratamiento_terapia-infanto-juvenil"
   const [status, setStatus] = useState<FormStatus>("idle")
   const [error, setError] = useState("")
   const isSubmittingRef = useRef(false)
@@ -63,12 +64,19 @@ export function ContactRequestForm({
     const email = String(form.get("email") ?? "").trim()
     const contactPreference = String(form.get("contactPreference") ?? "whatsapp")
     const modality = String(form.get("modality") ?? "me_da_igual")
-    const reason = String(form.get("reason") ?? "").trim()
     const privacyAccepted = form.get("privacy") === "on"
+
+    if (contactPreference === "email" && !email) {
+      setStatus("error")
+      setError("Indica tu email o elige WhatsApp o llamada para que pueda responderte.")
+      formElement.querySelector<HTMLInputElement>('input[name="email"]')?.focus()
+      pushDataLayer("form_validation_error", page, { error_type: "validation" })
+      return
+    }
 
     if (!formElement.checkValidity() || !name || !phone || !privacyAccepted) {
       setStatus("error")
-      setError("Rellena nombre, teléfono y acepta la política de privacidad.")
+      setError("Revisa el nombre, el teléfono, el email si lo has indicado y la aceptación de privacidad.")
       formElement.reportValidity()
       pushDataLayer("form_validation_error", page, { error_type: "validation" })
       return
@@ -86,7 +94,6 @@ export function ContactRequestForm({
           email,
           contactPreference,
           modality,
-          reason,
           privacyAccepted,
           source,
         }),
@@ -119,18 +126,18 @@ export function ContactRequestForm({
       noValidate
       aria-label="Formulario de contacto"
     >
-      <span className="eyebrow">Primera orientación</span>
+      <span className="eyebrow">Solicitud de cita</span>
       <h2 className="mt-4 max-w-md font-serif text-2xl font-normal leading-tight tracking-[-0.02em] text-marino sm:text-[1.7rem]">
-        Déjame tus datos para una primera orientación
+        {forFamily ? "Contacto para madres, padres y tutores" : "Consulta horarios para tu primera sesión"}
       </h2>
       <p className="mt-3 max-w-lg text-sm leading-relaxed text-texto-2">
-        Te contactaré para resolver dudas, revisar disponibilidad y acordar el mejor formato para una primera sesión
-        presencial u online.
+        {forFamily ? "Indica tus datos de adulto, sin incluir el nombre ni información del menor. " : "Indica solo datos de contacto de una persona adulta. "}
+        Te responderé el mismo día para acordar una cita. El envío no confirma una reserva. Este canal no atiende urgencias.
       </p>
 
       <div className="mt-7 grid gap-5">
         <label className="field-label">
-          Nombre
+          {forFamily ? "Nombre de la madre, padre o tutor" : "Nombre"}
           <input
             name="name"
             required
@@ -156,7 +163,7 @@ export function ContactRequestForm({
           </label>
 
           <label className="field-label">
-            Email (opcional)
+            Email (si prefieres que te escriba por correo)
             <input
               name="email"
               type="email"
@@ -208,16 +215,6 @@ export function ContactRequestForm({
           </div>
         </fieldset>
 
-        <label className="field-label">
-          Motivo de consulta
-          <textarea
-            name="reason"
-            rows={compact ? 4 : 5}
-            placeholder="Puedes contarlo en pocas líneas, sin necesidad de entrar en detalles."
-            className="field resize-none"
-          />
-        </label>
-
         <label className="flex items-start gap-3 text-sm leading-relaxed text-texto-2">
           <input
             type="checkbox"
@@ -236,7 +233,7 @@ export function ContactRequestForm({
           </span>
         </label>
 
-        <button type="submit" disabled={status === "loading"} className="btn btn--primary w-full disabled:cursor-wait disabled:opacity-70">
+        <button type="submit" disabled={status === "loading"} className="btn btn--primary w-full whitespace-normal text-center disabled:cursor-wait disabled:opacity-70">
           {status === "loading" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
           {status === "loading" ? "Enviando..." : "Enviar solicitud de información"}
         </button>
@@ -250,7 +247,7 @@ export function ContactRequestForm({
         <div id="contact-form-status" aria-live="polite">
           {status === "success" && (
             <p className="rounded-xl border border-exito/30 bg-exito/10 px-4 py-3 text-sm font-medium text-exito">
-              Solicitud enviada. Daniela te contactará lo antes posible.
+              Solicitud enviada. Te contactaré para acordar el día y la hora.
             </p>
           )}
           {status === "error" && (

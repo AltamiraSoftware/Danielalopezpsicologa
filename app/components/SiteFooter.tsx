@@ -3,7 +3,7 @@ import { BrandMark } from "./BrandMark"
 import { CookieSettingsButton } from "./CookieSettingsButton"
 import { DoctoraliaLogo, InstagramLogo } from "./BrandIcons"
 import { HashLink } from "./HashLink"
-import { doctoraliaUrl, instagramUrl } from "../data/site"
+import { address, danielaProfile, doctoraliaUrl, instagramUrl, phoneHref } from "../data/site"
 
 type SiteFooterProps = {
   /** Página de origen, solo para analítica de eventos */
@@ -12,7 +12,7 @@ type SiteFooterProps = {
 
 export function SiteFooter({ page = "landing" }: SiteFooterProps) {
   return (
-    <footer className="border-t border-marino bg-marino py-12 text-texto-inv-2">
+    <footer className="border-t border-marino bg-marino pt-12 pb-28 sm:pb-12 text-texto-inv-2">
       <div className="mx-auto mb-10 max-w-[1120px] px-4 sm:px-6 lg:px-8">
         <aside className="crisis-note" role="note">
           Esta consulta no es un servicio de urgencias. Si hay riesgo inmediato, llama al{" "}
@@ -22,18 +22,18 @@ export function SiteFooter({ page = "landing" }: SiteFooterProps) {
       </div>
       <div className="mx-auto grid max-w-[1120px] gap-8 px-4 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div>
-          <div className="mb-4 flex items-center gap-3"><BrandMark className="h-12 w-12 shrink-0" /><h2 className="font-serif text-lg font-medium leading-tight text-crema">Daniela López Meléndez</h2></div>
+          <div className="mb-4 flex items-center gap-3"><BrandMark className="h-12 w-12 shrink-0" /><h2 className="font-serif text-lg font-medium leading-tight text-crema">{danielaProfile.name}</h2></div>
           <p>Psicóloga General Sanitaria</p>
-          <p>Colegiada M-41829</p>
+          <p>Colegiada {danielaProfile.collegiateNumber}</p>
           {/* TODO: nº registro sanitario */}
         </div>
         <div>
           <h2 className="mb-4 font-brand text-xs font-medium uppercase tracking-[0.12em] text-crema">
             Contacto
           </h2>
-          <a href="tel:+34614412183" className="mb-3 flex items-center gap-2 transition-colors hover:text-crema">
+          <a href={phoneHref} className="mb-3 flex items-center gap-2 transition-colors hover:text-crema">
             <Phone className="h-4 w-4" />
-            +34 614 412 183
+            {danielaProfile.phone}
           </a>
           <a
             href={instagramUrl}
@@ -53,8 +53,7 @@ export function SiteFooter({ page = "landing" }: SiteFooterProps) {
           <h2 className="mb-4 font-brand text-xs font-medium uppercase tracking-[0.12em] text-crema">
             Consulta
           </h2>
-          <p>C. de Marcenado, 14, Despacho 2</p>
-          <p>Chamartín, 28002 Madrid</p>
+          <p>{address}</p>
           <p className="mt-2 text-texto-inv-2/80">Consulta independiente dentro del centro Psicotep</p>
         </div>
         <div>
