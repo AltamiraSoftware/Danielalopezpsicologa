@@ -21,6 +21,9 @@ dist/
 env.local
 env.local.*
 
+# informe histórico de marketing: se conserva en local, nunca en Git
+docs/marketing-historico-*.md
+
 # vercel
 .vercel/
 
@@ -45,6 +48,8 @@ Thumbs.db
 
 # material de trabajo y herramientas de IA (no forma parte del sitio)
 design-system/
+.agents/
+skills-lock.json
 .codex/
 .hermes/
 .claude/

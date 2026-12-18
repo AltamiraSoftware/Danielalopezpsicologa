@@ -29,8 +29,11 @@ en `.env.example`/`doctor`. Ya no hay nada que rotar ni que configurar a mano.
   despliegues de Preview no reciben la invocación del programador.
 - Además la función **no tiene URL pública**, así que no se puede llamar desde
   fuera ni desde un Preview.
-- Las cabeceras de CloudEvent (`ce-*`, `x-vss-client`) las valida el SDK; una
-  petición que no sea un Schedule real se rechaza con **400** antes de tocar
+- Las cabeceras de CloudEvent las valida el SDK antes de ejecutar el handler:
+  `ce-specversion` (`1.0`), `ce-type`, `ce-source`, `ce-id` y las
+  `x-vercel-schedule-*` (`id`, `name`, `namespace`, `scheduled-at`, `source`,
+  `expression`). `handleSchedule` (`@vercel/schedules` 0.1.0) responde **400**
+  si falta o no cuadra alguna, y **no** llega a crear el runtime ni a tocar
   Supabase. Por tanto **ningún despliegue no productivo puede escribir**.
 - Ya no existe la válvula `MARKETING_CRON_ALLOW_LOCAL` (se ha retirado del
   código): la ejecución manual fuera de producción no es un caso soportado.
@@ -61,7 +64,9 @@ en `.env.example`/`doctor`. Ya no hay nada que rotar ni que configurar a mano.
   máximo del plan Hobby**; no provoca error de build.
 - El build de Vercel lo confirma: `.vc-config.json` de la función lleva
   `runtime: nodejs22.x`, `maxDuration: 300` y
-  `experimentalTriggers: [{ "type": "schedule/v1beta" }]`.
+  `triggers: [{ "type": "schedule/v1beta" }]` (Vercel normaliza el nombre: en
+  `vercel.json` se declara como `experimentalTriggers` y en el build output
+  sale como `triggers`).
 
 ## 5. Protección frente a ejecuciones simultáneas
 
@@ -172,6 +177,50 @@ resuelta a `api/cron/marketing-sync`, con `crons: []`.
    historial de Vercel con su `executionId`.
 5. Si algo falla, revisar el log de la ejecución en Vercel (mensajes de
    `MarketingError`, sin tokens).
+
+## 10. Diagnóstico de errores y recuperación
+
+Dónde mirar, en este orden:
+
+1. **Vercel → proyecto → Schedules / historial de la función**: deja el
+   `executionId` de cada disparo y el estado (200 = handler terminó; 500 =
+   excepción relanzada).
+2. **Log de la ejecución**: el handler registra
+   `sincronización diaria finalizada` con `ok`, `schedule`, `executionId`,
+   `scheduledAt`, `ranAt` y, por fuente, `days`, `rows`, `byStatus`; o
+   `sincronización diaria fallida` con `detail` (mensaje de `MarketingError`,
+   recortado a 200 caracteres y **sin tokens ni respuestas crudas**).
+3. **`mkt_runs`** en Supabase (solo lectura): estado del día,
+   `is_current`, `error_code`, `finished_at`.
+
+| Síntoma | Causa probable | Qué hacer |
+| --- | --- | --- |
+| **400** en el historial, sin log de la app | Petición que no es un Schedule (falta o no cuadra una cabecera `ce-*`). Típico si alguien llama a la función a mano o desde un Preview. | Nada: es el comportamiento correcto (§ 2). El cron real llega por el programador, no por HTTP manual. |
+| **500** + `CONFIG_MISSING` | Falta una variable en **Production** (§ 9.1) — o se cargó en Preview y no en Production. | Cargar la variable en Production y **redesplegar** (Vercel no re-lee el entorno en caliente). |
+| **500** + error de GA4/Ads (403, quota) | Credenciales o permisos de la cuenta de servicio, o 429 agotado tras los 4 intentos. | Revisar el `detail`; si es 403, el correo de servicio no está dado de alta en la propiedad/cuenta. Un 429 transitorio se resuelve solo en la siguiente ejecución. |
+| Run en `partial` / `error` | Fallo a mitad de una fuente. | **No hace falta intervenir**: la versión anterior del día sigue vigente y las vistas `mkt_v_*` no cambian (§ 7). Se recupera en la ejecución del día siguiente. |
+| `STALE_RUN` en el log | Dos ejecuciones solapadas; la que llega tarde pierde. | Esperado (§ 5). No hay pérdida de datos. |
+| `RUN_CLOSED` | Intento de escribir en un run ya cerrado. | Solo puede venir de un reintento mal encadenado; el día siguiente vuelve a publicar. |
+| `REVIEW_EMPTY` | La API devolvió vacío y **había** datos previos. | Igual que `partial`: se conserva lo bueno. Si se repite, revisar en Google si de verdad no hubo actividad. |
+| `mkt_runs` sin filas nuevas | El schedule no se disparó (proyecto sin desplegar, schedule no registrado). | Comprobar el schedule en el panel o `vercel schedules ls`; redesplegar. |
+
+**Recuperación de días sueltos** (procedimiento, sin credenciales en Git): el
+backfill manual existe para rehacer un rango concreto cuando la API de Google ya
+tiene los datos definitivos:
+
+```bash
+npm run marketing:backfill -- --from 2026-07-01 --to 2026-07-03 \
+  --dataset ga4_totals,ads_campaigns   # añade --dry-run para simular
+```
+
+Es idempotente por `run_id`: reejecutarlo no duplica; solo deja sin vigencia la
+versión anterior y publica la nueva. Requiere las mismas variables que el cron y
+escribe **solo** sobre `mkt_*` (`--dry-run` no escribe nada). No se ejecuta en
+esta tarea: no hay escrituras reales.
+
+**Desactivar temporalmente**: quitar el disparador `schedule/v1beta` de
+`app/api/cron/marketing-sync/route.ts` en `vercel.json` y desplegar; la función
+deja de programarse (no hay que borrar secretos: ya no hay ninguno).
 
 > La tarea queda **pendiente** de comprobar la primera ejecución programada en
 > producción (§ 9.4).
