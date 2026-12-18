@@ -7,6 +7,7 @@
 
 import {
   DATASET_NAMES,
+  SOURCE_SELECTOR_HELP,
   isDatasetName,
   resolveDatasets,
   type DatasetDescriptor,
@@ -16,6 +17,7 @@ import { MarketingError } from './errors'
 import { addDays, eachDay, isValidIsoDate, resolveDayToken, todayIn, DEFAULT_TZ } from './dates'
 import type { Logger } from './logger'
 import type { Runtime } from './runtime'
+import { formatDatasetSummary, summarizeDataset, type DatasetSummary } from './summary'
 import { syncDataset, type SyncResult, type SyncStatus } from './sync'
 
 export const MAX_DAYS_PER_RUN = 1200
@@ -34,6 +36,8 @@ export type BackfillArgs = {
   batchSize: number | null
   timeZone: string | null
   verbose: boolean
+  /** Imprime, por dataset, el total de sus métricas y el desglose por dimensión. */
+  summary: boolean
   help: boolean
 }
 
@@ -42,7 +46,7 @@ export function formatUsage(): string {
     'Uso: npm run marketing:backfill -- [opciones]',
     '',
     'Opciones:',
-    '  --source=ga4|google_ads|all   origen a importar (por defecto: ga4)',
+    `  --source=${SOURCE_SELECTOR_HELP}   origen a importar (por defecto: ga4)`,
     '  --from=YYYY-MM-DD|yesterday   primer día (inclusive)',
     '  --to=YYYY-MM-DD|yesterday     último día (inclusive; por defecto: yesterday)',
     '  --dataset=nombre              limita a un dataset (repetible)',
@@ -54,6 +58,7 @@ export function formatUsage(): string {
     '  --concurrency=N               peticiones simultáneas (por defecto 3)',
     '  --batch-size=N                filas por upsert (por defecto 500)',
     '  --tz=Europe/Madrid            zona horaria de la cuenta',
+    '  --summary                     añade el resumen agregado por dataset',
     '  --verbose                     registra cada dataset',
     '  --help                        muestra esta ayuda',
     '',
@@ -61,6 +66,7 @@ export function formatUsage(): string {
     '  npm run marketing:backfill -- --source=ga4 --from=2026-05-01 --to=yesterday --dry-run',
     '  npm run marketing:backfill -- --source=google_ads --from=2026-05-01 --to=yesterday',
     '  npm run marketing:backfill -- --source=all --days=3 --resume',
+    '  npm run marketing:backfill -- --source=all --from=2026-12-16 --to=2026-12-16 --dry-run --summary',
   ].join('\n')
 }
 
@@ -87,6 +93,7 @@ export function parseBackfillArgs(argv: readonly string[], now: Date = new Date(
     batchSize: null,
     timeZone: null,
     verbose: false,
+    summary: false,
     help: false,
   }
   let days: number | null = null
@@ -151,6 +158,9 @@ export function parseBackfillArgs(argv: readonly string[], now: Date = new Date(
       case 'verbose':
         args.verbose = true
         break
+      case 'summary':
+        args.summary = true
+        break
       default:
         throw new MarketingError('CONFIG_INVALID', `opción no reconocida: --${flag}`)
     }
@@ -213,6 +223,8 @@ export type BackfillSummary = {
   rows: number
   ok: boolean
   skippedFuture: string[]
+  /** Resumen agregado por dataset; vacío salvo con `--summary`. */
+  summaries: DatasetSummary[]
 }
 
 export type RunBackfillOptions = {
@@ -276,6 +288,7 @@ export async function runBackfill(options: RunBackfillOptions): Promise<Backfill
           force: args.force,
           strictTotals: args.strictTotals,
           batchSize: args.batchSize ?? undefined,
+          collectRows: args.summary,
         },
         task.descriptor,
         task.day,
@@ -316,7 +329,33 @@ export async function runBackfill(options: RunBackfillOptions): Promise<Backfill
     rows: results.reduce((total, result) => total + result.rows, 0),
     ok: failures.length === 0,
     skippedFuture,
+    summaries: args.summary ? collectSummaries(results) : [],
   }
+}
+
+/**
+ * Agrupa en memoria las filas de todos los días de cada dataset y las resume.
+ * Se usan las filas ya deduplicadas del resultado, así que el resumen refleja
+ * exactamente lo que se escribió (o se habría escrito en `--dry-run`).
+ */
+function collectSummaries(results: readonly SyncResult[]): DatasetSummary[] {
+  const byDataset = new Map<DatasetName, Array<Record<string, unknown>>>()
+  for (const result of results) {
+    if (!result.data) continue
+    const rows = byDataset.get(result.dataset) ?? []
+    rows.push(...result.data)
+    byDataset.set(result.dataset, rows)
+  }
+  return Array.from(byDataset.entries()).map(([dataset, rows]) => summarizeDataset(dataset, rows))
+}
+
+/** Líneas del resumen agregado, listas para imprimir (una por métrica/desglose). */
+export function formatBackfillSummary(summary: BackfillSummary): string[] {
+  const lines = [
+    `Resumen agregado (${summary.source}${summary.dryRun ? ', simulación' : ''}): ${summary.rows} filas en ${summary.datasets.length} datasets`,
+  ]
+  for (const entry of summary.summaries) lines.push(...formatDatasetSummary(entry))
+  return lines
 }
 
 function selectDescriptors(args: BackfillArgs): DatasetDescriptor[] {
@@ -337,6 +376,8 @@ export type IncrementalOptions = {
   adsDays?: number
   dryRun?: boolean
   timeZone?: string
+  /** Peticiones simultáneas a las APIs (por defecto 3). */
+  concurrency?: number
 }
 
 /**
@@ -368,10 +409,11 @@ export async function runIncremental(options: IncrementalOptions): Promise<Backf
       force: false,
       dryRun: options.dryRun ?? false,
       strictTotals: false,
-      concurrency: DEFAULT_CONCURRENCY,
+      concurrency: options.concurrency ?? DEFAULT_CONCURRENCY,
       batchSize: null,
       timeZone,
       verbose: false,
+      summary: false,
       help: false,
     }
     summaries.push(await runBackfill({ runtime: options.runtime, args, logger: options.logger, now }))

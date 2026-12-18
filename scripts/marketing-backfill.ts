@@ -8,14 +8,19 @@
  * Códigos de salida: 0 = todo correcto, 1 = algún dataset falló, 2 = uso incorrecto.
  */
 
-import { formatUsage, parseBackfillArgs, runBackfill, type BackfillSummary } from '../lib/marketing/backfill'
+import {
+  formatBackfillSummary,
+  formatUsage,
+  parseBackfillArgs,
+  runBackfill,
+  type BackfillSummary,
+} from '../lib/marketing/backfill'
 import { DEFAULT_ENV_FILES, loadEnvFiles } from '../lib/marketing/env-file'
 import { asMarketingError } from '../lib/marketing/errors'
 import { describeMarketingEnv } from '../lib/marketing/env'
+import { resolveDatasets, resolveSourceSelection } from '../lib/marketing/datasets'
 import { createLogger } from '../lib/marketing/logger'
-import { capabilitiesFor, createRuntime, type SourceSelection } from '../lib/marketing/runtime'
-
-const SOURCES: readonly SourceSelection[] = ['ga4', 'google_ads', 'all']
+import { capabilitiesFor, createRuntime } from '../lib/marketing/runtime'
 
 function pad(value: string, width: number): string {
   return value.length >= width ? value : value + ' '.repeat(width - value.length)
@@ -68,27 +73,37 @@ async function main(): Promise<number> {
     return 0
   }
 
-  if (!SOURCES.includes(args.source as SourceSelection)) {
-    process.stderr.write(`--source debe ser uno de: ${SOURCES.join(', ')}\n\n${formatUsage()}\n`)
+  // El selector `--source` admite alias (`ga4`, `google_ads`, `ads`, `all`) y
+  // también el nombre exacto de un dataset. Se resuelve aquí para validarlo de
+  // verdad, en vez de comparar contra una lista fija.
+  let selectedDatasets: string[]
+  try {
+    selectedDatasets = resolveDatasets(args.source).map((descriptor) => descriptor.dataset)
+  } catch (error) {
+    process.stderr.write(`${asMarketingError(error).message}\n\n${formatUsage()}\n`)
     return 2
   }
 
   const loaded = loadEnvFiles({ cwd: process.cwd() })
   const logger = createLogger({ verbose: args.verbose })
   logger.info('entorno local cargado', {
-    files: loaded.map((file) => file.file).join(',') || 'ninguno',
-    variables: loaded.reduce((total, file) => total + file.keys.length, 0),
+    files: loaded.files.map((file) => file.file).join(',') || 'ninguno',
+    variables: loaded.files.reduce((total, file) => total + file.keys.length, 0),
+    precedencia: loaded.precedence.join(' > '),
+    conflictos: loaded.conflicts.map((conflict) => conflict.variable).join(',') || 'ninguno',
+    datasets: selectedDatasets.join(','),
   })
 
   try {
+    const selection = resolveSourceSelection(args.source)
     const runtime = await createRuntime({
-      source: args.source as SourceSelection,
+      source: selection,
       dryRun: args.dryRun,
       timeZone: args.timeZone ?? undefined,
       logger,
     })
     logger.info('capacidades verificadas', {
-      necesita: capabilitiesFor(args.source as SourceSelection, args.dryRun).join(','),
+      necesita: capabilitiesFor(selection, args.dryRun).join(','),
       cuentaGa4: runtime.env.ga4PropertyId ?? null,
       cuentaAds: runtime.env.adsCustomerId ?? null,
       zona: runtime.timeZone,
@@ -96,6 +111,9 @@ async function main(): Promise<number> {
 
     const summary = await runBackfill({ runtime, args, logger })
     printSummary(summary)
+    if (args.summary) {
+      for (const line of formatBackfillSummary(summary)) process.stdout.write(`${line}\n`)
+    }
     return summary.ok ? 0 : 1
   } catch (error) {
     const failure = asMarketingError(error)

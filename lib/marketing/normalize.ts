@@ -87,6 +87,25 @@ export function micros(value: unknown): number {
 }
 
 /**
+ * Entero no negativo como cadena canónica (sin `Number`, para no perder
+ * precisión en valores que superan 2^53). Se usa con las columnas `bigint` de
+ * Google Ads (`impressions`, `clicks`, `cost_micros`): el valor original se
+ * conserva dígito a dígito porque nunca pasa por coma flotante.
+ * La parte decimal se trunca hacia cero, igual que un cast a `bigint`.
+ */
+export function integerText(value: unknown): string {
+  if (value == null || value === '') return '0'
+  const text = String(value).trim().replace(/,/g, '')
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(text)
+  if (!match) return '0'
+  const [, sign, whole] = match
+  const digits = whole.replace(/^0+(?=\d)/, '')
+  // Las métricas del contrato son no negativas: un negativo se satura a 0.
+  if (sign === '-' && /[1-9]/.test(digits)) return '0'
+  return digits
+}
+
+/**
  * Decimal para columnas `numeric(24,8)` devuelto como cadena con 8 decimales.
  * Sin aritmética de coma flotante: se trabaja sobre el texto.
  */
@@ -119,6 +138,18 @@ export function addMetric(a: string, b: string): string {
     return (BigInt(left) + BigInt(right)).toString()
   }
   return addNumeric8(left, right)
+}
+
+/**
+ * Formato compacto de una métrica para el resumen del CLI:
+ * `3.00000000` → `3`, `1.25000000` → `1.25`, `20` → `20`.
+ */
+export function displayMetric(value: string): string {
+  const text = value.trim()
+  if (!/^-?\d+(?:\.\d+)?$/.test(text)) return text
+  if (!text.includes('.')) return text
+  const trimmed = text.replace(/0+$/, '').replace(/\.$/, '')
+  return trimmed === '' || trimmed === '-' ? '0' : trimmed
 }
 
 /** Clave estable de una fila a partir de las columnas de la clave primaria. */

@@ -1,25 +1,26 @@
 // @vitest-environment node
 /**
- * Puerta del cron: secreto en tiempo constante, solo producción, ventana de
- * 05:15 Europe/Madrid y ventana de relectura de datos.
+ * Puerta del cron: secreto en tiempo constante, solo producción, sin exigir la
+ * hora local (una única ejecución diaria en UTC) y ventana de relectura.
  */
 
 import { describe, expect, it } from 'vitest'
 
-import { ADS_DAYS, CRON_HOUR, CRON_TIME_ZONE, GA4_DAYS, evaluateCronGate, readProvidedSecret, secretMatches } from '../../lib/marketing/cron'
+import {
+  ADS_DAYS,
+  GA4_DAYS,
+  evaluateCronGate,
+  readProvidedSecret,
+  runCronSync,
+  secretMatches,
+} from '../../lib/marketing/cron'
 import { createMemoryLogger } from '../../lib/marketing/logger'
-import { runCronSync } from '../../lib/marketing/cron'
 import type { MarketingEnv } from '../../lib/marketing/env'
 import type { Runtime } from '../../lib/marketing/runtime'
 import type { DatasetFetcher } from '../../lib/marketing/sync'
 import { createHarness } from './helpers/pglite'
 
 const SECRET = 'secreto-de-prueba-0123456789'
-const PROD = { secret: SECRET, providedSecret: SECRET, vercelEnv: 'production', allowOverride: true }
-
-/** 05:15 en Madrid: 03:15 UTC en verano, 04:15 UTC en invierno. */
-const AT_CRON_HOUR = new Date('2026-07-01T03:15:00Z')
-const OTHER_HOUR = new Date('2026-07-01T09:15:00Z')
 
 describe('secretMatches', () => {
   it('compara sin filtrar contenido ni longitud', () => {
@@ -35,7 +36,7 @@ describe('secretMatches', () => {
 describe('readProvidedSecret', () => {
   it('acepta `Authorization: Bearer` (Vercel) y `x-cron-secret`', () => {
     expect(readProvidedSecret(new Headers({ authorization: `Bearer ${SECRET}` }))).toBe(SECRET)
-    expect(readProvidedSecret(new Headers({ authorization: `bearer ${SECRET}` }))).toBe(SECRET)
+    expect(readProvidedSecret(new Headers({ x_cron_secret: SECRET }))).toBeNull()
     expect(readProvidedSecret(new Headers({ 'x-cron-secret': SECRET }))).toBe(SECRET)
     expect(readProvidedSecret(new Headers({}))).toBeNull()
     expect(readProvidedSecret(new Headers({ authorization: 'Basic abc' }))).toBeNull()
@@ -63,48 +64,16 @@ describe('evaluateCronGate', () => {
     })
     expect(
       evaluateCronGate({ secret: SECRET, providedSecret: SECRET, vercelEnv: null, allowOverride: true }),
-    ).toMatchObject({ ok: true, skipped: false })
-  })
-
-  it('la doble programación UTC solo actúa a las 05:15 de Madrid', () => {
-    const expected = evaluateCronGate({
-      secret: SECRET,
-      providedSecret: SECRET,
-      vercelEnv: 'production',
-      now: AT_CRON_HOUR,
-    })
-    expect(expected).toEqual({ ok: true, skipped: false })
-
-    const early = evaluateCronGate({
-      secret: SECRET,
-      providedSecret: SECRET,
-      vercelEnv: 'production',
-      now: OTHER_HOUR,
-    })
-    expect(early).toMatchObject({ ok: true, skipped: true })
-    expect(early.ok && early.skipped && early.reason).toContain(`05:15 ${CRON_TIME_ZONE}`)
-
-    expect(CRON_HOUR).toBe(5)
-    expect(CRON_TIME_ZONE).toBe('Europe/Madrid')
-  })
-
-  it('en invierno la hora UTC cambia pero la local no', () => {
-    expect(
-      evaluateCronGate({
-        secret: SECRET,
-        providedSecret: SECRET,
-        vercelEnv: 'production',
-        now: new Date('2026-01-15T04:15:00Z'),
-      }),
     ).toEqual({ ok: true, skipped: false })
-    expect(
-      evaluateCronGate({
-        secret: SECRET,
-        providedSecret: SECRET,
-        vercelEnv: 'production',
-        now: new Date('2026-01-15T03:15:00Z'),
-      }),
-    ).toMatchObject({ ok: true, skipped: true })
+  })
+
+  it('en producción y con el secreto correcto deja pasar, sin mirar la hora', () => {
+    // Una única ejecución diaria (`15 4 * * *`): no hay comprobación de hora
+    // local, así que ni el cambio de horario ni un reintento con retraso se
+    // descartan, y la puerta no devuelve ninguna razón de omisión.
+    const decision = evaluateCronGate({ secret: SECRET, providedSecret: SECRET, vercelEnv: 'production' })
+    expect(decision).toEqual({ ok: true, skipped: false })
+    expect(decision).not.toHaveProperty('reason')
   })
 })
 
@@ -118,9 +87,9 @@ describe('runCronSync', () => {
       googleProjectId: 'altamira-marketing',
       googleClientEmail: 'altamira-hermes@altamira-marketing.iam.gserviceaccount.com',
       googlePrivateKey: null,
-      ga4PropertyId: '390877072',
+      ga4PropertyId: '537600524',
       adsCustomerId: '3691052546',
-      adsDeveloperToken: 'token-de-prueba',
+      adsDeveloperToken: null,
       adsLoginCustomerId: null,
       timeZone: 'Europe/Madrid',
       cronSecret: SECRET,
@@ -143,7 +112,16 @@ describe('runCronSync', () => {
       timeZone: 'Europe/Madrid',
       dryRun: false,
       fetcherFor: () => fetcher,
-      accountIdFor: (source) => (source === 'ga4' ? '390877072' : '3691052546'),
+      accountIdFor: (source) => (source === 'ga4' ? '537600524' : '3691052546'),
+      summaryOf: () => ({
+        dataset: 'ga4_totals',
+        rows: 0,
+        totals: {},
+        primaryMetric: null,
+        breakdownDimension: null,
+        breakdown: [],
+        omittedGroups: 0,
+      }),
       describe: () => [],
     }
 

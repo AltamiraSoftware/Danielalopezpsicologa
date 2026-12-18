@@ -37,6 +37,11 @@ export type DatasetDescriptor = {
   requiresCurrency: boolean
   /** Nº máximo de dimensiones por petición (límite de GA4: 9, incluida `date`). */
   maxDimensions: number
+  /**
+   * Dimensión por la que agrupar el resumen del CLI (`--summary`). Permite ver,
+   * por ejemplo, los eventos por nombre sin abrir la base de datos.
+   */
+  summaryDimension?: string
 }
 
 export const DATASETS: Record<DatasetName, DatasetDescriptor> = {
@@ -102,6 +107,7 @@ export const DATASETS: Record<DatasetName, DatasetDescriptor> = {
     sumMetrics: ['event_count', 'total_users', 'key_events'],
     requiresCurrency: false,
     maxDimensions: 9,
+    summaryDimension: 'event_name',
   },
   ads_campaigns: {
     dataset: 'ads_campaigns',
@@ -160,14 +166,44 @@ export function isDatasetName(value: string): value is DatasetName {
   return Object.prototype.hasOwnProperty.call(DATASETS, value)
 }
 
-/** Normaliza `--source=ga4|google_ads|ads|all` a la lista de datasets. */
+/**
+ * Normaliza el selector `--source` a la lista de datasets.
+ * Acepta `ga4`/`analytics`, `google_ads`/`ads`/`adwords`, `all` y el nombre de un
+ * dataset concreto (`ga4_events`, `ads_terms`…).
+ */
 export function resolveDatasets(source: string): DatasetDescriptor[] {
+  const descriptors = resolveDatasetsOrNull(source)
+  if (!descriptors) {
+    throw new Error(
+      `--source no reconocido: ${source} (usa ga4, google_ads, ads, all o el nombre de un dataset)`,
+    )
+  }
+  return descriptors
+}
+
+/** Igual que `resolveDatasets` pero devuelve `null` en vez de lanzar. */
+export function resolveDatasetsOrNull(source: string): DatasetDescriptor[] | null {
   const normalized = source.trim().toLowerCase()
-  if (normalized === 'all') return DATASET_NAMES.map((name) => DATASETS[name])
+  if (normalized === '') return null
+  if (normalized === 'all' || normalized === 'todos') return DATASET_NAMES.map((name) => DATASETS[name])
   if (normalized === 'ga4' || normalized === 'analytics') return datasetsForSource('ga4')
-  if (normalized === 'google_ads' || normalized === 'ads' || normalized === 'adwords') {
+  if (normalized === 'google_ads' || normalized === 'googleads' || normalized === 'ads' || normalized === 'adwords') {
     return datasetsForSource('google_ads')
   }
   if (isDatasetName(normalized)) return [DATASETS[normalized]]
-  throw new Error(`--source no reconocido: ${source} (usa ga4, google_ads o all)`)
+  return null
 }
+
+/**
+ * Traduce un selector de `--source` (incluidos los alias y los nombres de
+ * dataset) al origen que consume `capabilitiesFor`: `ga4`, `google_ads` o `all`.
+ */
+export function resolveSourceSelection(source: string): 'ga4' | 'google_ads' | 'all' {
+  const descriptors = resolveDatasets(source)
+  const sources = new Set(descriptors.map((descriptor) => descriptor.source))
+  if (sources.size > 1) return 'all'
+  return sources.has('google_ads') ? 'google_ads' : 'ga4'
+}
+
+/** Etiqueta legible del selector, para mensajes de ayuda y de error. */
+export const SOURCE_SELECTOR_HELP = 'ga4 | google_ads | ads | all | <dataset>'

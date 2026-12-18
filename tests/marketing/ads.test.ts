@@ -41,7 +41,6 @@ const FAST_RETRY = { attempts: 2, baseDelayMs: 1, jitterRatio: 0, sleep: async (
 function client(fetchImpl: FetchLike, over: Record<string, unknown> = {}): AdsClient {
   return createAdsClient({
     customerId: '3691052546',
-    developerToken: 'token-de-prueba',
     fetch: fetchImpl,
     retry: FAST_RETRY,
     ...over,
@@ -67,7 +66,8 @@ describe('Google Ads: cliente', () => {
     expect(calls[0].url).toBe(
       `https://googleads.googleapis.com/${ADS_API_VERSION}/customers/3691052546/googleAds:search`,
     )
-    expect(calls[0].headers['developer-token']).toBe('token-de-prueba')
+    expect(calls[0].headers['developer-token']).toBeUndefined()
+    expect(calls[0].body.pageSize).toBeUndefined()
     expect(calls[0].headers['login-customer-id']).toBeUndefined()
   })
 
@@ -93,14 +93,22 @@ describe('Google Ads: cliente', () => {
     await expect(client(fetchImpl).customer()).rejects.toMatchObject({ code: 'SCHEMA_MISMATCH' })
   })
 
-  it('valida el identificador de cliente y el token de desarrollador', () => {
-    expect(() => createAdsClient({ customerId: 'abc', developerToken: 't', fetch: fetch as FetchLike })).toThrow(
-      /GOOGLE_ADS_CUSTOMER_ID/,
-    )
-    expect(() => createAdsClient({ customerId: '3691052546', developerToken: '', fetch: fetch as FetchLike })).toThrow(
-      /GOOGLE_ADS_DEVELOPER_TOKEN/,
-    )
+  it('valida el identificador de cliente y no envía token de desarrollador', async () => {
+    expect(() => createAdsClient({ customerId: 'abc', fetch: fetch as FetchLike })).toThrow(/GOOGLE_ADS_CUSTOMER_ID/)
     expect(client(async () => new Response('{}')).customerId).toBe('3691052546')
+
+    // El token de desarrollador quedó obsoleto: ni se acepta como opción ni se
+    // manda en la cabecera, aunque la variable siga puesta en el entorno.
+    const { fetchImpl, calls } = scripted(() => ({ body: { results: [campaignRow('1')] } }))
+    await client(fetchImpl).search('SELECT campaign.id FROM campaign')
+    expect(Object.keys(calls[0].headers).map((name) => name.toLowerCase())).not.toContain('developer-token')
+  })
+
+  it('no envía pageSize: la API usa un tamaño fijo de 10.000', async () => {
+    const { fetchImpl, calls } = scripted(() => ({ body: { results: [] } }))
+    await client(fetchImpl).search('SELECT campaign.id FROM campaign')
+    expect(calls[0].body).not.toHaveProperty('pageSize')
+    expect(calls[0].body.pageToken).toBeUndefined()
   })
 
   it('reintenta un 429 y no reintenta un 403', async () => {

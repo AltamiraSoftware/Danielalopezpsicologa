@@ -10,7 +10,9 @@
  *   `customEvent:*` solo aparecen si están registradas en GA4).
  * - Reintentos con backoff + jitter ante 429 / 5xx.
  *
- * Límite respetado: máximo 9 dimensiones por informe, `date` incluida.
+ * Límite respetado: máximo 9 dimensiones por informe, `date` incluida. El
+ * informe de eventos es único (ver `eventsPlan`): nunca se concatenan dos
+ * informes, para no contar dos veces el mismo evento.
  */
 
 import { MarketingError } from '../errors'
@@ -360,8 +362,6 @@ type Ga4Plan = {
   dimensions: readonly string[]
   metrics: readonly MetricSpec[]
   dimensionFilter?: unknown
-  /** Si falla o no está disponible, se omite con una nota en vez de abortar. */
-  optional?: boolean
   map: (row: Ga4Row) => Record<string, unknown>
 }
 
@@ -377,6 +377,11 @@ const METRIC_KEY_EVENTS: MetricSpec = {
   column: 'key_events',
   candidates: ['keyEvents', 'conversions'],
   ifMissing: '0.00000000',
+}
+const METRIC_TOTAL_USERS: MetricSpec = {
+  column: 'total_users',
+  candidates: ['totalUsers', 'activeUsers'],
+  ifMissing: '0',
 }
 
 export const GA4_PLANS: readonly Ga4Plan[] = [
@@ -434,14 +439,16 @@ export const GA4_PLANS: readonly Ga4Plan[] = [
   },
   {
     dataset: 'ga4_landings',
-    dimensions: ['date', 'landingPagePlusQueryString', 'sessionDefaultChannelGroup', 'sessionCampaignId'],
+    // `landingPage` es la ruta sin cadena de consulta; se usa en lugar de
+    // `landingPagePlusQueryString` para no recuperar parámetros de URL.
+    dimensions: ['date', 'landingPage', 'sessionDefaultChannelGroup', 'sessionCampaignId'],
     metrics: [
       { column: 'sessions', candidates: ['sessions'] },
       { column: 'engaged_sessions', candidates: ['engagedSessions'] },
       METRIC_KEY_EVENTS,
     ],
     map: (row) => ({
-      landing_path: publicPath(row.dimensions.landingPagePlusQueryString),
+      landing_path: publicPath(row.dimensions.landingPage),
       channel_group: dim(row.dimensions.sessionDefaultChannelGroup),
       campaign_id: idText(row.dimensions.sessionCampaignId),
       sessions: toInt(row.metrics.sessions),
@@ -464,76 +471,90 @@ export const GA4_PLANS: readonly Ga4Plan[] = [
   },
 ]
 
-/** Informe de atribución de eventos (canal de campaña). */
-const EVENTS_ATTRIBUTION_PLAN: Ga4Plan = {
-  dataset: 'ga4_events',
-  dimensions: [
-    'date',
-    'eventName',
-    'pagePath',
-    'sessionSource',
-    'sessionMedium',
-    'sessionCampaignId',
-    'sessionCampaignName',
-  ],
-  metrics: [
-    { column: 'event_count', candidates: ['eventCount'] },
-    { column: 'total_users', candidates: ['totalUsers', 'activeUsers'] },
-    METRIC_KEY_EVENTS,
-  ],
-  dimensionFilter: {
-    filter: {
-      fieldName: 'eventName',
-      inListFilter: { values: ALLOWED_EVENTS, caseSensitive: true },
-    },
-  },
-  map: (row) => ({
-    event_name: dim(row.dimensions.eventName),
-    page_path: publicPath(row.dimensions.pagePath),
-    source: dim(row.dimensions.sessionSource),
-    medium: dim(row.dimensions.sessionMedium),
-    campaign_id: idText(row.dimensions.sessionCampaignId),
-    campaign_name: dim(row.dimensions.sessionCampaignName),
-    event_channel: NOT_SET,
-    event_location: NOT_SET,
-    page_context: NOT_SET,
-    event_count: toInt(row.metrics.event_count),
-    total_users: toInt(row.metrics.total_users),
-    key_events: toDecimal(row.metrics.key_events),
-  }),
-}
-
 /**
- * Informe de contexto: `data-channel`, `data-location` y `data-page` que envía el
- * sitio en cada evento. Requiere que los tres parámetros estén registrados como
- * dimensiones personalizadas en GA4; si no lo están, este desglose se omite.
+ * Informe ÚNICO de eventos (una sola consulta por día).
+ *
+ * Antes había dos informes —atribución y contexto— cuyas filas se concatenaban:
+ * el mismo clic aparecía en los dos y sumarlos contaba el doble. Ahora se pide
+ * un solo informe con las dimensiones disponibles, de modo que diez clics
+ * reales siguen siendo diez, haya o no desglose de contexto.
+ *
+ * - `date` NO se pide como dimensión: el informe cubre un solo día
+ *   (`from = to`, el del run) y el día ya viene dado por el intervalo.
+ * - Las dimensiones de contexto (`customEvent:*`) solo existen si el propietario
+ *   las ha registrado en GA4. Se usan las que haya (por orden de prioridad) y el
+ *   resto de columnas se rellena con `(not set)`: así los periodos históricos,
+ *   sin dimensiones personalizadas, siguen importándose.
+ * - El límite de GA4 es de 9 dimensiones por informe (`date` incluida): con las
+ *   6 base solo caben 3 de contexto, justo las 3 previstas.
  */
-const EVENTS_CONTEXT_PLAN: Ga4Plan = {
-  dataset: 'ga4_events',
-  dimensions: ['date', 'eventName', 'pagePath', 'customEvent:channel', 'customEvent:location', 'customEvent:page'],
-  metrics: [
-    { column: 'event_count', candidates: ['eventCount'] },
-    { column: 'total_users', candidates: ['totalUsers', 'activeUsers'] },
-    { column: 'key_events', candidates: ['keyEvents', 'conversions'], ifMissing: '0.00000000' },
-  ],
-  optional: true,
-  map: (row) => ({
-    event_name: dim(row.dimensions.eventName),
-    page_path: publicPath(row.dimensions.pagePath),
-    source: NOT_SET,
-    medium: NOT_SET,
-    campaign_id: '-',
-    campaign_name: NOT_SET,
-    event_channel: dim(row.dimensions['customEvent:channel']),
-    event_location: dim(row.dimensions['customEvent:location']),
-    page_context: dim(row.dimensions['customEvent:page']),
-    event_count: toInt(row.metrics.event_count),
-    total_users: toInt(row.metrics.total_users),
-    key_events: toDecimal(row.metrics.key_events),
-  }),
+export const EVENT_BASE_DIMENSIONS = [
+  'eventName',
+  'pagePath',
+  'sessionSource',
+  'sessionMedium',
+  'sessionCampaignId',
+  'sessionCampaignName',
+] as const
+
+/** Dimensiones personalizadas de contexto, en orden de prioridad. */
+export const EVENT_CONTEXT_DIMENSIONS = [
+  { dimension: 'customEvent:channel', column: 'event_channel' },
+  { dimension: 'customEvent:location', column: 'event_location' },
+  { dimension: 'customEvent:page_context', column: 'page_context' },
+] as const
+
+/** Filtro común: la misma lista de eventos permitidos en cualquier informe. */
+export const EVENTS_FILTER = {
+  filter: {
+    fieldName: 'eventName',
+    inListFilter: { values: ALLOWED_EVENTS, caseSensitive: true },
+  },
 }
 
-export const GA4_EVENT_PLANS: readonly Ga4Plan[] = [EVENTS_ATTRIBUTION_PLAN, EVENTS_CONTEXT_PLAN]
+/** Dimensiones de contexto que el propietario aún no ha registrado en GA4. */
+export function missingContextDimensions(availableDimensions: readonly string[]): string[] {
+  return EVENT_CONTEXT_DIMENSIONS.filter((entry) => !availableDimensions.includes(entry.dimension)).map(
+    (entry) => entry.dimension,
+  )
+}
+
+/** Plan del informe único de eventos, ajustado a las dimensiones disponibles. */
+export function eventsPlan(availableDimensions: readonly string[]): Ga4Plan {
+  const usable = EVENT_CONTEXT_DIMENSIONS.filter((entry) => availableDimensions.includes(entry.dimension)).slice(
+    0,
+    GA4_MAX_DIMENSIONS - EVENT_BASE_DIMENSIONS.length,
+  )
+  return {
+    dataset: 'ga4_events',
+    dimensions: [...EVENT_BASE_DIMENSIONS, ...usable.map((entry) => entry.dimension)],
+    metrics: [
+      { column: 'event_count', candidates: ['eventCount'] },
+      // `total_users` es opcional: en periodos sin esa métrica se escribe 0.
+      METRIC_TOTAL_USERS,
+      METRIC_KEY_EVENTS,
+    ],
+    dimensionFilter: EVENTS_FILTER,
+    map: (row) => {
+      const mapped: Record<string, unknown> = {
+        event_name: dim(row.dimensions.eventName),
+        page_path: publicPath(row.dimensions.pagePath),
+        source: dim(row.dimensions.sessionSource),
+        medium: dim(row.dimensions.sessionMedium),
+        campaign_id: idText(row.dimensions.sessionCampaignId),
+        campaign_name: dim(row.dimensions.sessionCampaignName),
+        event_channel: NOT_SET,
+        event_location: NOT_SET,
+        page_context: NOT_SET,
+        event_count: toInt(row.metrics.event_count),
+        total_users: toInt(row.metrics.total_users),
+        key_events: toDecimal(row.metrics.key_events),
+      }
+      for (const entry of usable) mapped[entry.column] = dim(row.dimensions[entry.dimension])
+      return mapped
+    },
+  }
+}
 
 /**
  * Construye el `DatasetFetcher` de GA4. El informe de totales se consulta una vez
@@ -542,9 +563,12 @@ export const GA4_EVENT_PLANS: readonly Ga4Plan[] = [EVENTS_ATTRIBUTION_PLAN, EVE
 export function createGa4Fetcher(client: Ga4Client, options: { logger?: Logger } = {}): DatasetFetcher {
   const totalsCache = new Map<string, Ga4Row[]>()
 
-  async function resolveMetrics(plan: Ga4Plan): Promise<{ names: string[]; notes: string[] }> {
+  async function resolveMetrics(plan: Ga4Plan): Promise<{ names: Array<string | null>; notes: string[] }> {
     const available = await client.metadata()
-    const names: string[] = []
+    // Un nombre por métrica del plan, en el mismo orden: `null` cuando no está
+    // disponible y el plan declara un valor por defecto. Así el índice de
+    // `names` siempre corresponde a `plan.metrics`, aunque falte alguna.
+    const names: Array<string | null> = []
     const notes: string[] = []
     for (const metric of plan.metrics) {
       const found = metric.candidates.find((candidate) => available.metrics.includes(candidate))
@@ -555,6 +579,7 @@ export function createGa4Fetcher(client: Ga4Client, options: { logger?: Logger }
       }
       if (metric.ifMissing != null) {
         notes.push(`${metric.column}: no disponible, se escribe ${metric.ifMissing}`)
+        names.push(null)
         continue
       }
       throw new MarketingError(
@@ -567,39 +592,41 @@ export function createGa4Fetcher(client: Ga4Client, options: { logger?: Logger }
   }
 
   async function runPlan(plan: Ga4Plan, day: string): Promise<FetchedDataset> {
-    const compatibility = await client.checkCompatibility({
-      dimensions: plan.dimensions,
-      metrics: plan.metrics.flatMap((metric) => metric.candidates.slice(0, 1)),
-    })
-
-    if (plan.optional && (compatibility.missingDimensions.length > 0 || compatibility.missingMetrics.length > 0)) {
-      const missing = [...compatibility.missingDimensions, ...compatibility.missingMetrics].join(', ')
-      options.logger?.warn('desglose opcional omitido', { dataset: plan.dataset, missing })
-      return { rows: [], notes: [`desglose omitido: faltan ${missing}`], limited: true }
-    }
-
-    if (!compatibility.ok) {
-      throw new MarketingError('SCHEMA_MISMATCH', `dimensiones o métricas no disponibles en GA4`, {
+    // Las dimensiones deben existir en la propiedad. En el informe de eventos el
+    // plan ya se construye con las disponibles, así que aquí no debería faltar
+    // ninguna; si falta (p. ej. una dimensión retirada), el mensaje lo dice.
+    const available = await client.metadata()
+    const missingDimensions = plan.dimensions.filter((name) => !available.dimensions.includes(name))
+    if (missingDimensions.length > 0) {
+      throw new MarketingError('SCHEMA_MISMATCH', `dimensiones no disponibles en GA4 para ${plan.dataset}`, {
         details: {
           dataset: plan.dataset,
-          missingDimensions: compatibility.missingDimensions.join(',') || null,
-          missingMetrics: compatibility.missingMetrics.join(',') || null,
+          missingDimensions: missingDimensions.join(','),
         },
       })
     }
 
     const { names, notes } = await resolveMetrics(plan)
+    const metricNames = names.filter((name): name is string => name != null)
     const report = await client.runReport({
       dimensions: plan.dimensions,
-      metrics: names,
+      metrics: metricNames,
+      dimensionFilter: plan.dimensionFilter,
       from: day,
       to: day,
     })
 
-    // Las métricas no disponibles se rellenan con su valor por defecto.
-    const missingMetrics = plan.metrics.filter((metric) => metric.ifMissing != null && !names.includes(metric.candidates[0]))
+    // Las métricas no disponibles se rellenan con su valor por defecto; el resto
+    // se re-clava por nombre de columna del contrato (la API devuelve los
+    // nombres de GA4, p. ej. `screenPageViews`, no `views`).
+    const missingMetrics = plan.metrics.filter((_metric, index) => metricNames[index] == null)
     const rows = report.rows.map((row) => {
-      const mapped = plan.map(row)
+      const metrics: Record<string, string> = {}
+      plan.metrics.forEach((metric, index) => {
+        const name = metricNames[index]
+        if (name != null) metrics[metric.column] = row.metrics[name] ?? ''
+      })
+      const mapped = plan.map({ dimensions: row.dimensions, metrics })
       for (const metric of missingMetrics) mapped[metric.column] = metric.ifMissing
       return mapped
     })
@@ -609,6 +636,25 @@ export function createGa4Fetcher(client: Ga4Client, options: { logger?: Logger }
       limited: report.limited,
       notes: [...notes, ...report.notes],
     }
+  }
+
+  /**
+   * Eventos: un único informe por día con las dimensiones de contexto que estén
+   * registradas. Nunca se concatenan dos informes, así que un clic cuenta una
+   * sola vez.
+   */
+  async function runEventsPlan(day: string): Promise<FetchedDataset> {
+    const available = await client.metadata()
+    const plan = eventsPlan(available.dimensions)
+    const result = await runPlan(plan, day)
+    const missing = missingContextDimensions(available.dimensions)
+    const notes = [...(result.notes ?? [])]
+    notes.push(
+      missing.length === 0
+        ? `desglose de contexto completo (${plan.dimensions.length} dimensiones)`
+        : `desglose de contexto incompleto: sin ${missing.join(', ')} (${plan.dimensions.length} dimensiones)`,
+    )
+    return { rows: result.rows, limited: result.limited, notes }
   }
 
   async function totalsRows(day: string): Promise<Ga4Row[]> {
@@ -629,16 +675,7 @@ export function createGa4Fetcher(client: Ga4Client, options: { logger?: Logger }
 
   return {
     async fetch(descriptor: DatasetDescriptor, day: string): Promise<FetchedDataset> {
-      if (descriptor.dataset === 'ga4_events') {
-        const attribution = await runPlan(EVENTS_ATTRIBUTION_PLAN, day)
-        const context = await runPlan(EVENTS_CONTEXT_PLAN, day)
-        const rows = [...attribution.rows, ...context.rows]
-        return {
-          rows,
-          limited: attribution.limited || context.limited,
-          notes: [...(attribution.notes ?? []), ...(context.notes ?? [])],
-        }
-      }
+      if (descriptor.dataset === 'ga4_events') return runEventsPlan(day)
 
       const plan = GA4_PLANS.find((candidate) => candidate.dataset === descriptor.dataset)
       if (!plan) {

@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/marketing-sync",
-      "schedule": "15 3,4 * * *"
+      "schedule": "15 4 * * *"
     }
   ]
 }

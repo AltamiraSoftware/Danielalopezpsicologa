@@ -22,9 +22,11 @@ import { asMarketingError } from '../../lib/marketing/errors'
 import { createMemoryLogger } from '../../lib/marketing/logger'
 import type { Runtime } from '../../lib/marketing/runtime'
 import type { DatasetFetcher, FetchedDataset } from '../../lib/marketing/sync'
+import { summarizeDataset } from '../../lib/marketing/summary'
+import { SOURCE_SELECTOR_HELP } from '../../lib/marketing/datasets'
 import { createHarness, type Harness } from './helpers/pglite'
 
-const ACCOUNT = '390877072'
+const ACCOUNT = '537600524'
 const NOW = new Date('2026-05-10T09:00:00Z') // 11:00 en Madrid
 const TZ = 'Europe/Madrid'
 
@@ -101,7 +103,7 @@ describe('parseBackfillArgs', () => {
   it('--help no exige --from y describe los comandos esperados', () => {
     expect(parseBackfillArgs(['--help'], NOW).help).toBe(true)
     const usage = formatUsage()
-    expect(usage).toContain('--source=ga4|google_ads|all')
+    expect(usage).toContain(`--source=${SOURCE_SELECTOR_HELP}`)
     expect(usage).toContain('npm run marketing:backfill -- --source=ga4 --from=2026-05-01 --to=yesterday --dry-run')
     expect(usage).toContain('--resume')
     expect(usage).toContain('--force')
@@ -135,9 +137,9 @@ function fakeRuntime(harness: Harness | null, fetcher: DatasetFetcher, over: Par
     googleProjectId: 'altamira-marketing',
     googleClientEmail: 'altamira-hermes@altamira-marketing.iam.gserviceaccount.com',
     googlePrivateKey: null,
-    ga4PropertyId: '390877072',
+    ga4PropertyId: '537600524',
     adsCustomerId: '3691052546',
-    adsDeveloperToken: 'token-de-prueba',
+    adsDeveloperToken: null,
     adsLoginCustomerId: null,
     timeZone: TZ,
     cronSecret: null,
@@ -151,6 +153,7 @@ function fakeRuntime(harness: Harness | null, fetcher: DatasetFetcher, over: Par
     dryRun: false,
     fetcherFor: () => fetcher,
     accountIdFor: () => ACCOUNT,
+    summaryOf: (dataset, rows) => summarizeDataset(dataset, rows),
     describe: () => [],
     ...over,
   }
@@ -179,6 +182,7 @@ function args(over: Partial<BackfillArgs> = {}): BackfillArgs {
     batchSize: null,
     timeZone: null,
     verbose: false,
+    summary: false,
     help: false,
     ...over,
   }

@@ -1,15 +1,16 @@
 /**
  * Cron privado de sincronización diaria (solo producción).
  *
- * Programado en `vercel.json` a las 03:15 y 04:15 UTC: una de las dos pasa
- * exactamente a las 05:15 en Europe/Madrid según el horario de verano/invierno
- * (Vercel solo admite horarios UTC). La invocación que no cae en la hora local
- * esperada sale sin hacer nada.
+ * Programado en `vercel.json` como `15 4 * * *`: el plan Hobby solo admite una
+ * ejecución diaria y Vercel programa siempre en UTC, así que cae a las 05:15 en
+ * horario de invierno y a las 06:15 en verano. No se exige la hora local exacta
+ * (bastante es con que corra una vez al día); la idempotencia la garantizan el
+ * `run_id` por (dataset, cuenta, día) y `mkt_publish`.
  *
  * Relee los últimos días CERRADOS: 3 días de GA4 (la atribución se ajusta
  * tarde) y 7 de Ads (las conversiones se atribuyen con retraso).
  *
- * Protegido con `CRON_SECRET` (cabecera `Authorization: Bearer …` que envía
+ * Protegido con `CRON_SECRET` (cabecera `Authorization: Bearer *** que envía
  * Vercel Cron, o `x-cron-secret`). Nunca guarda datos personales ni respuestas
  * crudas de Google.
  */
@@ -40,7 +41,6 @@ async function handle(request: Request): Promise<Response> {
   })
 
   if (!decision.ok) return json({ ok: false, error: decision.error }, decision.status)
-  if (decision.skipped) return json({ ok: true, skipped: true, reason: decision.reason }, 200)
 
   const now = new Date()
   const logger = createLogger({ verbose: false })

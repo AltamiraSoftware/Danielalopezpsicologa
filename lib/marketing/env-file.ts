@@ -6,13 +6,20 @@
  * cargador entiende `=` y `:` indistintamente, comillas y `\n` literales (la
  * clave privada del service account llega así), y **nunca imprime valores**.
  *
- * Las variables ya presentes en `process.env` no se sobrescriben.
+ * Reglas:
+ * - El orden de `DEFAULT_ENV_FILES` es el de **precedencia**: gana el primero, y
+ *   `.env.local` (el fichero que usa Next) va antes que `.env`. Las variables ya
+ *   presentes en `process.env` no se sobrescriben nunca.
+ * - Si dos ficheros definen la misma variable con **valores distintos**, se
+ *   registra un conflicto: se informa del nombre de la variable y de los
+ *   ficheros implicados, jamás de los valores.
  */
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-export const DEFAULT_ENV_FILES = ['.env', '.env.local', 'env.local', '.env.development.local'] as const
+/** Orden de precedencia (el primero gana). */
+export const DEFAULT_ENV_FILES = ['.env.local', 'env.local', '.env.development.local', '.env'] as const
 
 /** Parsea el contenido de un fichero tipo .env. Devuelve solo pares clave/valor. */
 export function parseEnvFile(content: string): Record<string, string> {
@@ -33,17 +40,33 @@ export function parseEnvFile(content: string): Record<string, string> {
 
 export type LoadedEnvFile = { file: string; keys: string[] }
 
+/** Variable definida en varios ficheros con valores distintos (sin valores). */
+export type EnvFileConflict = { variable: string; files: string[] }
+
+export type LoadedEnvFiles = {
+  /** Ficheros leídos, en orden de precedencia. */
+  files: LoadedEnvFile[]
+  /** Variables repetidas con valores distintos entre ficheros. */
+  conflicts: EnvFileConflict[]
+  /** Orden de precedencia aplicado. */
+  precedence: readonly string[]
+}
+
 /**
  * Carga los ficheros existentes en `target` (por defecto `process.env`).
- * Devuelve qué ficheros se leyeron y qué claves aportaron (nombres, sin valores).
+ * Devuelve qué ficheros se leyeron, qué claves aportaron (nombres, sin valores)
+ * y los conflictos detectados entre ficheros.
  */
 export function loadEnvFiles(
   options: { cwd?: string; files?: readonly string[]; target?: Record<string, string | undefined> } = {},
-): LoadedEnvFile[] {
+): LoadedEnvFiles {
   const cwd = options.cwd ?? process.cwd()
   const target = options.target ?? process.env
   const files = options.files ?? DEFAULT_ENV_FILES
   const loaded: LoadedEnvFile[] = []
+  /** Valor con el que quedó cada variable y el fichero que lo aportó. */
+  const origins = new Map<string, { file: string; value: string }>()
+  const conflicts = new Map<string, string[]>()
 
   for (const file of files) {
     let content: string
@@ -55,13 +78,24 @@ export function loadEnvFiles(
     const parsed = parseEnvFile(content)
     const keys: string[] = []
     for (const [key, value] of Object.entries(parsed)) {
+      const previous = origins.get(key)
+      if (previous && previous.value !== value) {
+        const entry = conflicts.get(key) ?? [previous.file]
+        if (!entry.includes(file)) entry.push(file)
+        conflicts.set(key, entry)
+      }
       if (target[key] == null || target[key] === '') {
         target[key] = value
         keys.push(key)
       }
+      if (!previous) origins.set(key, { file, value })
     }
     loaded.push({ file, keys })
   }
 
-  return loaded
+  return {
+    files: loaded,
+    conflicts: Array.from(conflicts.entries()).map(([variable, involved]) => ({ variable, files: involved })),
+    precedence: files,
+  }
 }

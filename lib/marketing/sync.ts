@@ -65,6 +65,12 @@ export type SyncResult = {
   errorCode?: MarketingErrorCode | string
   message?: string
   notes?: string[]
+  /**
+   * Filas ya deduplicadas tal como se escribirían. Solo se adjuntan cuando el
+   * contexto lo pide (`collectRows`), para no retener en memoria datasets
+   * grandes en una ejecución normal.
+   */
+  data?: Array<Record<string, unknown>>
 }
 
 export type SyncContext = {
@@ -81,6 +87,8 @@ export type SyncContext = {
   /** Convierte una diferencia de totales en error en vez de aviso. */
   strictTotals?: boolean
   batchSize?: number
+  /** Adjunta las filas deduplicadas al resultado (resumen agregado). */
+  collectRows?: boolean
   now?: () => number
 }
 
@@ -186,6 +194,7 @@ export async function syncDataset(
         runId: null,
         limited,
         notes,
+        ...(ctx.collectRows ? { data: rows } : {}),
       })
     }
 
@@ -209,6 +218,7 @@ export async function syncDataset(
       runId,
       limited,
       notes,
+      ...(ctx.collectRows ? { data: rows } : {}),
     })
   } catch (error) {
     const failure = asMarketingError(error)

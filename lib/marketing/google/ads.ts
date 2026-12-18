@@ -1,9 +1,13 @@
 /**
  * Cliente de Google Ads API (GAQL) — solo lectura.
  *
- * - `search` pagina con `nextPageToken` hasta agotar el resultado.
- * - Cabeceras exigidas: `developer-token` y, en cuentas gestionadas por MCC,
- *   `login-customer-id`.
+ * - `search` pagina con `nextPageToken` hasta agotar el resultado. El tamaño de
+ *   página es fijo (10.000 filas) desde la v19: `pageSize` está obsoleto y
+ *   enviarlo devuelve `RequestError.PAGE_SIZE_NOT_SUPPORTED`.
+ * - Cabecera exigida: `login-customer-id` cuando se consulta a través de una
+ *   cuenta gestora (MCC). El token de desarrollador quedó obsoleto el 9 de
+ *   septiembre de 2026: el nivel de acceso lo determina el proyecto de Google
+ *   Cloud que firma las credenciales, así que ya no se envía.
  * - Los términos de búsqueda se clasifican en memoria y **nunca se guardan ni se
  *   registran**: solo la categoría agregada llega a `mkt_ads_terms`.
  * - Reintentos con backoff + jitter ante 429 / 5xx.
@@ -12,15 +16,17 @@
 import type { DatasetDescriptor, DatasetName } from '../datasets'
 import { MarketingError } from '../errors'
 import type { Logger } from '../logger'
-import { dim, idText, nonNegativeInt, numeric8 } from '../normalize'
+import { addMetric, dim, idText, integerText, numeric8 } from '../normalize'
 import { isRetryableHttpStatus, withRetry, type RetryOptions } from '../retry'
 import type { DatasetFetcher, FetchedDataset } from '../sync'
 import { classifySearchTerm, TERM_CATEGORIES } from '../terms'
 import type { FetchLike } from './auth'
 
-export const ADS_API_VERSION = 'v21'
+/** Versión mayor vigente de la API (`v26`, publicación de octubre de 2026). */
+export const ADS_API_VERSION = 'v26'
 export const ADS_API_BASE_URL = 'https://googleads.googleapis.com'
-export const ADS_MAX_PAGE_SIZE = 10_000
+/** Tamaño de página fijo de la API: no se puede configurar desde la v19. */
+export const ADS_FIXED_PAGE_SIZE = 10_000
 
 export type AdsRow = Record<string, unknown>
 
@@ -33,14 +39,12 @@ export type AdsClient = {
 
 export type AdsClientOptions = {
   customerId: string
-  developerToken: string
   /** Cuenta gestora (MCC) desde la que se consulta, si aplica. */
   loginCustomerId?: string | null
   /** `fetch` ya autorizado (ver `authorizedFetch`). */
   fetch: FetchLike
   baseUrl?: string
   apiVersion?: string
-  pageSize?: number
   maxPages?: number
   retry?: RetryOptions
   logger?: Logger
@@ -69,20 +73,15 @@ function adsErrorMessage(payload: AdsSearchResponse | null, fallback: string): s
 export function createAdsClient(options: AdsClientOptions): AdsClient {
   const baseUrl = options.baseUrl ?? ADS_API_BASE_URL
   const apiVersion = options.apiVersion ?? ADS_API_VERSION
-  const pageSize = Math.min(options.pageSize ?? ADS_MAX_PAGE_SIZE, ADS_MAX_PAGE_SIZE)
   const maxPages = options.maxPages ?? 50
   const customerId = options.customerId.replace(/-/g, '')
 
   if (!/^\d+$/.test(customerId)) {
     throw new MarketingError('CONFIG_INVALID', 'GOOGLE_ADS_CUSTOMER_ID debe ser numérico (sin guiones)')
   }
-  if (!options.developerToken) {
-    throw new MarketingError('CONFIG_MISSING', 'falta GOOGLE_ADS_DEVELOPER_TOKEN')
-  }
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'developer-token': options.developerToken,
   }
   if (options.loginCustomerId) {
     headers['login-customer-id'] = options.loginCustomerId.replace(/-/g, '')
@@ -96,9 +95,10 @@ export function createAdsClient(options: AdsClientOptions): AdsClient {
           {
             method: 'POST',
             headers,
+            // Sin `pageSize`: la API usa páginas fijas de 10.000 filas y enviarlo
+            // devuelve `PAGE_SIZE_NOT_SUPPORTED`. La paginación va por token.
             body: JSON.stringify({
               query,
-              pageSize,
               ...(pageToken ? { pageToken } : {}),
             }),
           },
@@ -280,9 +280,9 @@ function mapCampaign(row: AdsRow): MappedAdsRow {
     campaign_name: dim(campaign.name),
     campaign_type: enumText(campaign.advertisingChannelType),
     observed_status: enumText(campaign.status),
-    impressions: nonNegativeInt(metric(row, 'impressions')),
-    clicks: nonNegativeInt(metric(row, 'clicks')),
-    cost_micros: nonNegativeInt(metric(row, 'costMicros')),
+    impressions: integerText(metric(row, 'impressions')),
+    clicks: integerText(metric(row, 'clicks')),
+    cost_micros: integerText(metric(row, 'costMicros')),
     conversions: numeric8(metric(row, 'conversions')),
     all_conversions: numeric8(metric(row, 'allConversions')),
     conversion_value: numeric8(metric(row, 'conversionsValue')),
@@ -297,9 +297,9 @@ function mapGroup(row: AdsRow): MappedAdsRow {
     ad_group_id: idText(adGroup.id),
     ad_group_name: dim(adGroup.name),
     observed_status: enumText(adGroup.status),
-    impressions: nonNegativeInt(metric(row, 'impressions')),
-    clicks: nonNegativeInt(metric(row, 'clicks')),
-    cost_micros: nonNegativeInt(metric(row, 'costMicros')),
+    impressions: integerText(metric(row, 'impressions')),
+    clicks: integerText(metric(row, 'clicks')),
+    cost_micros: integerText(metric(row, 'costMicros')),
     conversions: numeric8(metric(row, 'conversions')),
     all_conversions: numeric8(metric(row, 'allConversions')),
     conversion_value: numeric8(metric(row, 'conversionsValue')),
@@ -317,9 +317,9 @@ function mapKeyword(row: AdsRow): MappedAdsRow {
     criterion_id: idText(criterion.criterionId),
     keyword_text: dim(keyword.text),
     match_type: enumText(keyword.matchType),
-    impressions: nonNegativeInt(metric(row, 'impressions')),
-    clicks: nonNegativeInt(metric(row, 'clicks')),
-    cost_micros: nonNegativeInt(metric(row, 'costMicros')),
+    impressions: integerText(metric(row, 'impressions')),
+    clicks: integerText(metric(row, 'clicks')),
+    cost_micros: integerText(metric(row, 'costMicros')),
     conversions: numeric8(metric(row, 'conversions')),
     all_conversions: numeric8(metric(row, 'allConversions')),
   }
@@ -345,6 +345,10 @@ function mapAction(row: AdsRow): MappedAdsRow | null {
 /**
  * Agrega los términos de búsqueda por (campaña, grupo, categoría).
  * El término literal se descarta en cuanto se clasifica.
+ *
+ * Las sumas conservan el tipo de cada columna: los contadores del contrato son
+ * `bigint` y se suman con `BigInt` (nunca pasan por coma flotante), así que
+ * `cost_micros` mantiene el valor entero original.
  */
 export function aggregateTerms(rows: readonly AdsRow[]): MappedAdsRow[] {
   const buckets = new Map<string, MappedAdsRow>()
@@ -360,20 +364,18 @@ export function aggregateTerms(rows: readonly AdsRow[]): MappedAdsRow[] {
         campaign_id: campaignId,
         ad_group_id: adGroupId,
         term_category: category,
-        impressions: 0,
-        clicks: 0,
-        cost_micros: 0,
+        impressions: '0',
+        clicks: '0',
+        cost_micros: '0',
         conversions: numeric8('0'),
         all_conversions: numeric8('0'),
       } as MappedAdsRow)
 
-    current.impressions = Number(current.impressions) + nonNegativeInt(metric(row, 'impressions'))
-    current.clicks = Number(current.clicks) + nonNegativeInt(metric(row, 'clicks'))
-    current.cost_micros = Number(current.cost_micros) + nonNegativeInt(metric(row, 'costMicros'))
-    current.conversions = numeric8(Number(current.conversions) + Number(numeric8(metric(row, 'conversions'))))
-    current.all_conversions = numeric8(
-      Number(current.all_conversions) + Number(numeric8(metric(row, 'allConversions'))),
-    )
+    current.impressions = addMetric(String(current.impressions), integerText(metric(row, 'impressions')))
+    current.clicks = addMetric(String(current.clicks), integerText(metric(row, 'clicks')))
+    current.cost_micros = addMetric(String(current.cost_micros), integerText(metric(row, 'costMicros')))
+    current.conversions = addMetric(String(current.conversions), numeric8(metric(row, 'conversions')))
+    current.all_conversions = addMetric(String(current.all_conversions), numeric8(metric(row, 'allConversions')))
     buckets.set(key, current)
   }
   return Array.from(buckets.values())

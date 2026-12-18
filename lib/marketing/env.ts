@@ -43,12 +43,62 @@ type FieldSpec = {
   /** Capacidades que necesitan esta variable (las credenciales de Google las comparten GA4 y Ads). */
   capability: readonly Capability[]
   required: boolean
+  /** Obsoleta: se acepta si está, pero ya no hace falta (ver `doctor`). */
+  deprecated?: boolean
   validate?: (value: string) => string | null
 }
 
 const isHttpsUrl = (value: string) => /^https:\/\/[^\s]+$/i.test(value)
 const isDigits = (value: string) => /^\d+$/.test(value)
 const looksLikePem = (value: string) => value.includes('BEGIN') && value.includes('PRIVATE KEY')
+const looksLikeKey = (value: string) => /^(sb_(secret|publishable)_|eyJ)/.test(value)
+
+/** Rol declarado en el payload de un JWT de Supabase (`anon`, `service_role`…). */
+export function jwtRoleOf(value: string): string | null {
+  const parts = value.split('.')
+  if (parts.length !== 3) return null
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1] as string, 'base64url').toString('utf8')) as {
+      role?: unknown
+    }
+    return typeof payload.role === 'string' ? payload.role : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * La URL del proyecto y la clave son dos variables distintas y se confunden con
+ * facilidad (pegar la clave en la URL, usar la publicable…). Se comprueba
+ * explícitamente antes de intentar conectarse.
+ */
+function validateSupabaseUrl(value: string): string | null {
+  if (!isHttpsUrl(value)) return 'debe ser la URL del proyecto (https://<ref>.supabase.co)'
+  if (looksLikeKey(value)) return 'parece una clave, no la URL del proyecto'
+  try {
+    const host = new URL(value).hostname
+    if (!host.includes('.')) return 'no parece una URL de proyecto'
+  } catch {
+    return 'no es una URL válida'
+  }
+  return null
+}
+
+function validateSupabaseSecretKey(value: string): string | null {
+  if (isHttpsUrl(value)) return 'parece la URL del proyecto, no la clave'
+  if (value.startsWith('sb_publishable_')) {
+    return 'es la clave publicable; se necesita la clave secreta (service_role)'
+  }
+  if (value.startsWith('sb_secret_')) return null
+  if (value.startsWith('eyJ')) {
+    const role = jwtRoleOf(value)
+    if (role == null) return 'el JWT de la clave no declara rol'
+    if (role !== 'service_role') return `la clave es de rol "${role}"; se necesita service_role`
+    return null
+  }
+  if (value.length < 20) return 'demasiado corta para ser una clave de servicio'
+  return null
+}
 
 const FIELDS: readonly FieldSpec[] = [
   {
@@ -56,14 +106,14 @@ const FIELDS: readonly FieldSpec[] = [
     env: ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL'],
     capability: ['supabase'],
     required: true,
-    validate: (value) => (isHttpsUrl(value) ? null : 'debe ser una URL https'),
+    validate: validateSupabaseUrl,
   },
   {
     key: 'supabaseSecretKey',
     env: ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY'],
     capability: ['supabase'],
     required: true,
-    validate: (value) => (value.length >= 20 ? null : 'demasiado corta para ser una clave de servicio'),
+    validate: validateSupabaseSecretKey,
   },
   {
     key: 'googleProjectId',
@@ -100,10 +150,15 @@ const FIELDS: readonly FieldSpec[] = [
     validate: (value) => (isDigits(value) ? null : 'debe ir sin guiones'),
   },
   {
+    // El token de desarrollador quedó obsoleto el 9 de septiembre de 2026: el
+    // nivel de acceso lo determina el proyecto de Google Cloud que firma las
+    // credenciales. Se sigue leyendo para avisar, pero no es obligatorio y no se
+    // envía en las peticiones.
     key: 'adsDeveloperToken',
     env: ['GOOGLE_ADS_DEVELOPER_TOKEN'],
     capability: ['ads'],
-    required: true,
+    required: false,
+    deprecated: true,
   },
   {
     key: 'adsLoginCustomerId',
@@ -267,6 +322,8 @@ export type EnvReportEntry = {
   capability: readonly Capability[]
   present: boolean
   required: boolean
+  /** La variable ya no es necesaria (p. ej. el token de desarrollador de Ads). */
+  deprecated: boolean
   fingerprint: string | null
 }
 
@@ -282,7 +339,54 @@ export function describeMarketingEnv(source: EnvSource = process.env): EnvReport
       capability: spec.capability,
       present: value != null,
       required: spec.required,
+      deprecated: spec.deprecated === true,
       fingerprint,
     }
   })
+}
+
+const fieldFor = (key: keyof MarketingEnv): FieldSpec => {
+  const spec = FIELDS.find((candidate) => candidate.key === key)
+  if (!spec) throw new Error(`variable desconocida: ${String(key)}`)
+  return spec
+}
+
+/**
+ * Comprobación explícita de las dos credenciales de Supabase. La URL y la clave
+ * se confunden con facilidad (clave en la URL, clave publicable en vez de la
+ * secreta), así que se validan por separado y se dice cuál falla y por qué.
+ * Nunca devuelve el valor de la clave.
+ */
+export function checkSupabaseCredentials(source: EnvSource = process.env): {
+  ok: boolean | null
+  detail: string
+} {
+  const urlSpec = fieldFor('supabaseUrl')
+  const keySpec = fieldFor('supabaseSecretKey')
+  const url = readField(source, urlSpec)
+  const key = readField(source, keySpec)
+  if (url.value == null && key.value == null) {
+    return { ok: null, detail: `sin ${urlSpec.env[0]} ni ${keySpec.env[0]}` }
+  }
+
+  const problems: string[] = []
+  if (url.value == null) problems.push(`falta ${urlSpec.env[0]}`)
+  else {
+    const reason = validateSupabaseUrl(url.value)
+    if (reason) problems.push(`${url.from} (${reason})`)
+  }
+  if (key.value == null) problems.push(`falta ${keySpec.env[0]}`)
+  else {
+    const reason = validateSupabaseSecretKey(key.value)
+    if (reason) problems.push(`${key.from} (${reason})`)
+  }
+  if (problems.length > 0) return { ok: false, detail: problems.join('; ') }
+
+  const host = new URL(url.value as string).hostname
+  const kind = (key.value as string).startsWith('sb_secret_')
+    ? 'clave secreta'
+    : (key.value as string).startsWith('eyJ')
+      ? 'JWT service_role'
+      : 'clave heredada'
+  return { ok: true, detail: `${host} · ${kind} de ${(key.value as string).length} caracteres` }
 }

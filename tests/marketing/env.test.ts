@@ -26,13 +26,12 @@ const GA4_ENV = {
   GOOGLE_CLOUD_PROJECT_ID: 'altamira-marketing',
   GOOGLE_SERVICE_ACCOUNT_EMAIL: 'altamira-hermes@altamira-marketing.iam.gserviceaccount.com',
   GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: FAKE_PEM,
-  GA4_PROPERTY_ID: '390877072',
+  GA4_PROPERTY_ID: '537600524',
 }
 
 const ADS_ENV = {
   ...GA4_ENV,
   GOOGLE_ADS_CUSTOMER_ID: '3691052546',
-  GOOGLE_ADS_DEVELOPER_TOKEN: FAKE_KEY,
 }
 
 const SUPABASE_ENV = {
@@ -52,7 +51,7 @@ function failure(run: () => unknown) {
 describe('validación diferida por capacidad', () => {
   it('un dry-run de GA4 no necesita Supabase', () => {
     const env = getMarketingEnv({ need: ['ga4'], source: GA4_ENV })
-    expect(env.ga4PropertyId).toBe('390877072')
+    expect(env.ga4PropertyId).toBe('537600524')
     expect(env.supabaseUrl).toBeNull()
     expect(env.timeZone).toBe('Europe/Madrid')
   })
@@ -70,14 +69,28 @@ describe('validación diferida por capacidad', () => {
     const error = failure(() => getMarketingEnv({ need: ['ads'], source: GA4_ENV }))
     expect(error.code).toBe('CONFIG_MISSING')
     expect(error.message).toContain('GOOGLE_ADS_CUSTOMER_ID')
-    expect(error.message).toContain('GOOGLE_ADS_DEVELOPER_TOKEN')
+    // El token de desarrollador no se exige (nivel Explorer, v26 sin token).
+    expect(error.message).not.toContain('GOOGLE_ADS_DEVELOPER_TOKEN')
+  })
+
+  it('Google Ads funciona sin token de desarrollador', () => {
+    const env = getMarketingEnv({ need: ['ads'], source: ADS_ENV })
+    expect(env.adsCustomerId).toBe('3691052546')
+    expect(env.adsDeveloperToken).toBeNull()
+    // Deprecated: se declara con `required: false` y ya no se envía.
+    const report = describeMarketingEnv(ADS_ENV)
+    expect(report.find((entry) => entry.variable === 'GOOGLE_ADS_DEVELOPER_TOKEN')).toMatchObject({
+      required: false,
+      deprecated: true,
+      present: false,
+    })
   })
 
   it('una ejecución de Ads también exige las credenciales de la cuenta de servicio', () => {
     const error = failure(() =>
       getMarketingEnv({
         need: ['ads'],
-        source: { GOOGLE_ADS_CUSTOMER_ID: '3691052546', GOOGLE_ADS_DEVELOPER_TOKEN: 'token-de-prueba' },
+        source: { GOOGLE_ADS_CUSTOMER_ID: '3691052546' },
       }),
     )
     expect(error.code).toBe('CONFIG_MISSING')
@@ -186,18 +199,33 @@ describe('lectura de ficheros de entorno', () => {
     expect(env.googlePrivateKey?.split('\n')).toHaveLength(3)
   })
 
-  it('carga los ficheros sin pisar lo ya definido y sin exponer valores', () => {
+  it('prioriza .env.local sobre .env y avisa de los conflictos sin exponer valores', () => {
     const dir = mkdtempSync(join(tmpdir(), 'marketing-env-'))
+    // `env.local` (sin punto, con `:`) tiene menos precedencia que `.env.local`.
     writeFileSync(join(dir, 'env.local'), 'GA4_PROPERTY_ID:390877072\nGOOGLE_ADS_CUSTOMER_ID:3691052546\n')
-    writeFileSync(join(dir, '.env'), 'GA4_PROPERTY_ID:000000000\nNEXT_PUBLIC_SUPABASE_URL:https://example.supabase.co\n')
+    writeFileSync(
+      join(dir, '.env.local'),
+      'GA4_PROPERTY_ID=537600524\nGOOGLE_ADS_CUSTOMER_ID=3691052546\nNEXT_PUBLIC_SUPABASE_URL=https://example.supabase.co\n',
+    )
+    writeFileSync(join(dir, '.env'), 'GA4_PROPERTY_ID:000000000\n')
 
     const target: Record<string, string | undefined> = { GA4_PROPERTY_ID: '111111111' }
     const loaded = loadEnvFiles({ cwd: dir, files: DEFAULT_ENV_FILES, target })
 
-    expect(loaded.map((file) => file.file)).toEqual(['.env', 'env.local'])
+    // `.env.local` se lee antes que `.env`: gana en la precedencia.
+    expect(loaded.precedence).toEqual([...DEFAULT_ENV_FILES])
+    expect(loaded.files.map((file) => file.file)).toEqual(['.env.local', 'env.local', '.env'])
+    expect(loaded.files[0].keys).toEqual(['GOOGLE_ADS_CUSTOMER_ID', 'NEXT_PUBLIC_SUPABASE_URL'])
+    // `process.env` nunca se sobrescribe; el resto lo aporta el primer fichero.
     expect(target.GA4_PROPERTY_ID).toBe('111111111')
     expect(target.GOOGLE_ADS_CUSTOMER_ID).toBe('3691052546')
-    expect(loaded[0].keys).toEqual(['NEXT_PUBLIC_SUPABASE_URL'])
-    expect(JSON.stringify(loaded)).not.toContain('3691052546')
+    expect(target.NEXT_PUBLIC_SUPABASE_URL).toBe('https://example.supabase.co')
+
+    // El conflicto se declara por nombre de variable y de fichero, sin valores.
+    expect(loaded.conflicts).toEqual([{ variable: 'GA4_PROPERTY_ID', files: ['.env.local', 'env.local', '.env'] }])
+    const serialized = JSON.stringify(loaded)
+    expect(serialized).not.toContain('3691052546')
+    expect(serialized).not.toContain('537600524')
+    expect(serialized).not.toContain('example.supabase.co')
   })
 })

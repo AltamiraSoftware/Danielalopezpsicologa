@@ -10,12 +10,17 @@ import { describe, expect, it } from 'vitest'
 import type { FetchLike } from '../../lib/marketing/google/auth'
 import {
   ALLOWED_EVENTS,
-  GA4_EVENT_PLANS,
+  EVENT_BASE_DIMENSIONS,
+  EVENTS_FILTER,
   GA4_MAX_DIMENSIONS,
   GA4_MAX_PAGE_SIZE,
   createGa4Client,
+  createGa4Fetcher,
+  eventsPlan,
+  missingContextDimensions,
   type Ga4Client,
 } from '../../lib/marketing/google/ga4'
+import { DATASETS } from '../../lib/marketing/datasets'
 import { asMarketingError } from '../../lib/marketing/errors'
 
 type Call = { url: string; method: string; body: any; headers: Record<string, string> }
@@ -221,35 +226,162 @@ describe('GA4 metadata y compatibilidad', () => {
   })
 })
 
-describe('GA4 eventos permitidos', () => {
-  it('el informe de atribución filtra por la lista permitida', async () => {
-    const { fetchImpl, calls } = scripted(() => ({
-      body: {
-        dimensionHeaders: GA4_EVENT_PLANS[0].dimensions.map((name) => ({ name })),
-        metricHeaders: GA4_EVENT_PLANS[0].metrics.map((metric) => ({ name: metric.candidates[0] })),
-        rows: [],
-        rowCount: 0,
-      },
-    }))
+describe('GA4 eventos: un único informe', () => {
+  const ALL_DIMENSIONS = [
+    'date',
+    'eventName',
+    'pagePath',
+    'sessionSource',
+    'sessionMedium',
+    'sessionCampaignId',
+    'sessionCampaignName',
+    'customEvent:channel',
+    'customEvent:location',
+    'customEvent:page_context',
+  ]
+  const ALL_METRICS = ['eventCount', 'totalUsers', 'keyEvents']
 
-    await client(fetchImpl).runReport({
-      dimensions: GA4_EVENT_PLANS[0].dimensions,
-      metrics: GA4_EVENT_PLANS[0].metrics.map((metric) => metric.candidates[0]),
-      from: '2026-05-01',
-      to: '2026-05-01',
-      dimensionFilter: GA4_EVENT_PLANS[0].dimensionFilter,
+  /** Respuesta con `count` filas, todas del mismo clic, con `eventCount = 1`. */
+  const eventsResponse = (count: number) => ({
+    dimensionHeaders: ALL_DIMENSIONS.map((name) => ({ name })),
+    metricHeaders: ALL_METRICS.map((name) => ({ name })),
+    rows: Array.from({ length: count }, () => ({
+      dimensionValues: [
+        { value: '20261216' },
+        { value: 'click_whatsapp' },
+        { value: '/contacto' },
+        { value: 'google' },
+        { value: 'cpc' },
+        { value: '123' },
+        { value: 'campana' },
+        { value: 'organic' },
+        { value: 'home_cta' },
+        { value: 'hero' },
+      ].map((item) => ({ value: item.value })),
+      metricValues: ALL_METRICS.map((name) => ({ value: name === 'eventCount' ? '1' : '1' })),
+    })),
+    rowCount: count,
+  })
+
+  const metadataResponse = {
+    dimensions: ALL_DIMENSIONS.map((apiName) => ({ apiName })),
+    metrics: ALL_METRICS.map((apiName) => ({ apiName })),
+  }
+
+  it('pide un solo informe, sin `date`, con la lista permitida de eventos', async () => {
+    const { fetchImpl, calls } = scripted((call) =>
+      call.method === 'GET' ? { body: metadataResponse } : { body: eventsResponse(0) },
+    )
+    const fetcher = createGa4Fetcher(client(fetchImpl))
+    await fetcher.fetch(DATASETS.ga4_events, '2026-12-16')
+
+    const reports = calls.filter((call) => call.method === 'POST')
+    expect(reports).toHaveLength(1)
+
+    const dimensions = reports[0].body.dimensions.map((item: { name: string }) => item.name)
+    expect(dimensions).toHaveLength(9)
+    expect(dimensions).not.toContain('date')
+    expect(dimensions).toContain('customEvent:page_context')
+    expect(reports[0].body.dimensionFilter.filter.inListFilter.values).toEqual([...ALLOWED_EVENTS])
+    expect(reports[0].body.dimensionFilter.filter.inListFilter.values).not.toContain('page_view')
+  })
+
+  it('diez clics reales siguen siendo diez (no se concatenan informes)', async () => {
+    const { fetchImpl, calls } = scripted((call) =>
+      call.method === 'GET' ? { body: metadataResponse } : { body: eventsResponse(10) },
+    )
+    const fetcher = createGa4Fetcher(client(fetchImpl))
+    const result = await fetcher.fetch(DATASETS.ga4_events, '2026-12-16')
+
+    expect(result.rows).toHaveLength(10)
+    expect(result.rows.reduce((total, row) => total + Number(row.event_count), 0)).toBe(10)
+    // Un único informe: nada de atribución + contexto sumados.
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
+    for (const row of result.rows) {
+      expect(row.event_name).toBe('click_whatsapp')
+      expect(row.page_context).toBe('hero')
+      expect(row.event_channel).toBe('organic')
+      expect(row.event_location).toBe('home_cta')
+      expect(row.page_path).toBe('/contacto')
+    }
+  })
+
+  it('sin dimensiones personalizadas rellena el contexto con (not set)', async () => {
+    const baseOnly = {
+      dimensions: [
+        'date',
+        'eventName',
+        'pagePath',
+        'sessionSource',
+        'sessionMedium',
+        'sessionCampaignId',
+        'sessionCampaignName',
+      ].map((apiName) => ({ apiName })),
+      metrics: [{ apiName: 'eventCount' }],
+    }
+    const { fetchImpl, calls } = scripted((call) =>
+      call.method === 'GET'
+        ? { body: baseOnly }
+        : {
+            body: {
+              dimensionHeaders: ['eventName', 'pagePath', 'sessionSource', 'sessionMedium', 'sessionCampaignId', 'sessionCampaignName'].map((name) => ({ name })),
+              metricHeaders: [{ name: 'eventCount' }],
+              rows: [
+                {
+                  dimensionValues: ['click_doctoralia', '/', 'google', 'cpc', '1', 'c'].map((value) => ({ value })),
+                  metricValues: [{ value: '3' }],
+                },
+              ],
+              rowCount: 1,
+            },
+          },
+    )
+    const result = await createGa4Fetcher(client(fetchImpl)).fetch(DATASETS.ga4_events, '2026-11-01')
+
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
+    expect(result.rows[0]).toMatchObject({
+      event_name: 'click_doctoralia',
+      event_count: 3,
+      event_channel: '(not set)',
+      event_location: '(not set)',
+      page_context: '(not set)',
     })
+    expect(result.notes?.some((note) => note.includes('desglose de contexto incompleto'))).toBe(true)
+  })
+})
 
-    const filter = calls[0].body.dimensionFilter
-    expect(filter.filter.fieldName).toBe('eventName')
-    expect(filter.filter.inListFilter.caseSensitive).toBe(true)
-    expect(filter.filter.inListFilter.values).toEqual([...ALLOWED_EVENTS])
-    expect(filter.filter.inListFilter.values).toContain('lead_form_success')
-    expect(filter.filter.inListFilter.values).toContain('click_whatsapp')
-    expect(filter.filter.inListFilter.values).not.toContain('page_view')
-    expect(filter.filter.inListFilter.values).not.toContain('session_start')
-    expect(GA4_EVENT_PLANS[0].dimensions).toHaveLength(7)
-    expect(GA4_EVENT_PLANS[0].dimensions.length).toBeLessThanOrEqual(GA4_MAX_DIMENSIONS)
-    expect(GA4_EVENT_PLANS[1].optional).toBe(true)
+describe('GA4 eventos permitidos (plan)', () => {
+  it('la lista permitida es la misma en cualquier informe y página_view queda fuera', () => {
+    const plan = eventsPlan([])
+    expect(plan.dimensionFilter).toEqual(EVENTS_FILTER)
+    expect(plan.dimensions).toEqual([...EVENT_BASE_DIMENSIONS])
+    expect(plan.dimensions.length).toBeLessThanOrEqual(GA4_MAX_DIMENSIONS)
+
+    const values = EVENTS_FILTER.filter.inListFilter.values
+    expect(values).toEqual([...ALLOWED_EVENTS])
+    expect(values).toContain('lead_form_success')
+    expect(values).toContain('click_whatsapp')
+    expect(values).not.toContain('page_view')
+    expect(values).not.toContain('session_start')
+  })
+
+  it('añade las dimensiones de contexto disponibles hasta el límite de nueve', () => {
+    const plan = eventsPlan([
+      'eventName',
+      'pagePath',
+      'customEvent:channel',
+      'customEvent:location',
+      'customEvent:page_context',
+    ])
+    expect(plan.dimensions).toHaveLength(9)
+    expect(plan.dimensions.slice(6)).toEqual([
+      'customEvent:channel',
+      'customEvent:location',
+      'customEvent:page_context',
+    ])
+    expect(missingContextDimensions(['customEvent:channel'])).toEqual([
+      'customEvent:location',
+      'customEvent:page_context',
+    ])
   })
 })

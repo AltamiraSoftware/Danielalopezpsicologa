@@ -8,7 +8,7 @@
 
 import { DEFAULT_TZ } from './dates'
 import { createSupabaseDb, type MarketingDb } from './db'
-import type { DataSource } from './datasets'
+import type { DataSource, DatasetName } from './datasets'
 import { describeMarketingEnv, getMarketingEnv, type Capability, type EnvSource, type MarketingEnv } from './env'
 import { MarketingError } from './errors'
 import { createAdsClient, createAdsFetcher } from './google/ads'
@@ -17,6 +17,7 @@ import { createGa4Client, createGa4Fetcher } from './google/ga4'
 import { createLogger, type Logger } from './logger'
 import type { RetryOptions } from './retry'
 import { createMarketingClient } from './supabase'
+import { summarizeDataset, type DatasetSummary } from './summary'
 import type { DatasetFetcher } from './sync'
 
 export type SourceSelection = DataSource | 'all'
@@ -30,6 +31,8 @@ export type Runtime = {
   dryRun: boolean
   fetcherFor: (source: DataSource) => DatasetFetcher
   accountIdFor: (source: DataSource) => string
+  /** Resumen agregado de las filas de un dataset (para `--summary`). */
+  summaryOf: (dataset: DatasetName, rows: readonly Record<string, unknown>[]) => DatasetSummary
   describe: () => ReturnType<typeof describeMarketingEnv>
 }
 
@@ -99,12 +102,11 @@ export async function createRuntime(options: RuntimeOptions): Promise<Runtime> {
       return fetcher
     }
 
-    if (!env.adsCustomerId || !env.adsDeveloperToken) {
-      throw new MarketingError('CONFIG_MISSING', 'faltan GOOGLE_ADS_CUSTOMER_ID o GOOGLE_ADS_DEVELOPER_TOKEN')
+    if (!env.adsCustomerId) {
+      throw new MarketingError('CONFIG_MISSING', 'falta GOOGLE_ADS_CUSTOMER_ID')
     }
     const client = createAdsClient({
       customerId: env.adsCustomerId,
-      developerToken: env.adsDeveloperToken,
       loginCustomerId: env.adsLoginCustomerId,
       fetch: authorizedFetch(tokenFor([ADS_SCOPE]), fetchImpl),
       retry: options.retry,
@@ -139,6 +141,7 @@ export async function createRuntime(options: RuntimeOptions): Promise<Runtime> {
     dryRun,
     fetcherFor,
     accountIdFor,
+    summaryOf: (dataset, rows) => summarizeDataset(dataset, rows),
     describe: () => describeMarketingEnv(options.source_env ?? process.env),
   }
 }

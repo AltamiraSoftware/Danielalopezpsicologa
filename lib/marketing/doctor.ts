@@ -13,12 +13,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { DEFAULT_ENV_FILES, loadEnvFiles } from './env-file'
-import { describeMarketingEnv, resolveMarketingEnv, type EnvSource } from './env'
+import { resolveDatasets, resolveSourceSelection } from './datasets'
+import { describeMarketingEnv, checkSupabaseCredentials, resolveMarketingEnv, type EnvSource } from './env'
 import { capabilitiesFor, type SourceSelection } from './runtime'
 import { createMarketingClient } from './supabase'
 import { ADS_SCOPE, authorizedFetch, createServiceAccountTokens, GA4_SCOPE, type FetchLike } from './google/auth'
 import { createAdsClient } from './google/ads'
-import { createGa4Client } from './google/ga4'
+import { createGa4Client, EVENT_CONTEXT_DIMENSIONS, missingContextDimensions } from './google/ga4'
+import { NOT_SET } from './normalize'
 import { CONTRACT_SHA256 } from './types.generated'
 
 export type DoctorCheck = {
@@ -37,7 +39,8 @@ export type DoctorReport = {
 export type DoctorOptions = {
   cwd?: string
   live?: boolean
-  source?: SourceSelection
+  /** Selector `--source` tal cual: `ga4`, `google_ads`, `ads`, `all` o un dataset. */
+  source?: string
   envFiles?: readonly string[]
   fetchImpl?: FetchLike
   /** Entorno ya resuelto (tests). Si se omite, se cargan los ficheros de entorno. */
@@ -58,16 +61,50 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
     env = { ...process.env }
     checks.push({
       name: 'ficheros de entorno',
-      ok: loaded.length > 0,
+      ok: loaded.files.length > 0,
       detail:
-        loaded.length === 0
+        loaded.files.length === 0
           ? `no se encontró ninguno de: ${(options.envFiles ?? DEFAULT_ENV_FILES).join(', ')}`
-          : loaded.map((file) => `${file.file} (${file.keys.length} claves)`).join(', '),
+          : `${loaded.files.map((file) => `${file.file} (${file.keys.length} claves)`).join(', ')} · precedencia: ${loaded.precedence.join(' > ')}`,
+    })
+    // Un conflicto no es un error (gana el primer fichero), pero suele explicar
+    // "por qué la variable que acabo de cambiar no se aplica".
+    checks.push({
+      name: 'conflictos entre ficheros de entorno',
+      ok: loaded.conflicts.length === 0 ? true : null,
+      detail:
+        loaded.conflicts.length === 0
+          ? 'sin variables repetidas con valores distintos'
+          : loaded.conflicts
+              .map((conflict) => `${conflict.variable} definida con valores distintos en ${conflict.files.join(' y ')}`)
+              .join('; '),
     })
   }
 
+  const supabaseCredentials = checkSupabaseCredentials(env)
+  checks.push({
+    name: 'credenciales de Supabase',
+    ok: supabaseCredentials.ok,
+    detail: supabaseCredentials.detail,
+  })
+
+  // Selector `--source`: se resuelve a datasets concretos y de ahí salen las
+  // capacidades exigidas, así que un alias mal escrito se detecta aquí.
+  let selection: SourceSelection = 'all'
+  try {
+    const descriptors = resolveDatasets(source)
+    selection = resolveSourceSelection(source)
+    checks.push({
+      name: 'selector --source',
+      ok: true,
+      detail: `${source} → ${descriptors.map((descriptor) => descriptor.dataset).join(', ')} (capacidades: ${capabilitiesFor(selection, false).join(', ')})`,
+    })
+  } catch (error) {
+    checks.push({ name: 'selector --source', ok: false, detail: errorMessage(error) })
+  }
+
   const resolution = resolveMarketingEnv(env)
-  const needed = new Set(capabilitiesFor(source, false))
+  const needed = new Set(capabilitiesFor(selection, false))
   const missing = resolution.missing.filter((name) =>
     describeMarketingEnv(env).some(
       (entry) => entry.variable === name && entry.capability.some((capability) => needed.has(capability)),
@@ -83,6 +120,17 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   })
   for (const problem of resolution.problems) {
     checks.push({ name: `variable ${problem.variable}`, ok: false, detail: problem.reason })
+  }
+
+  // Variables obsoletas: se avisa (ok: true) porque no bloquean nada, pero
+  // tenerlas puestas hace pensar que siguen siendo necesarias.
+  for (const entry of describeMarketingEnv(env)) {
+    if (!entry.deprecated || !entry.present) continue
+    checks.push({
+      name: `variable obsoleta ${entry.variable}`,
+      ok: true,
+      detail: 'ya no se usa ni se envía en las peticiones; puede eliminarse',
+    })
   }
 
   // Integridad del contrato SQL: debe coincidir con el hash con el que se
@@ -128,18 +176,29 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
           ok: metadata.dimensions.length > 0,
           detail: `propiedad ${resolved.ga4PropertyId}: ${metadata.dimensions.length} dimensiones, ${metadata.metrics.length} métricas`,
         })
+        // Dimensiones de contexto del informe de eventos: si faltan, las filas se
+        // completan con `(not set)` y el desglose queda incompleto, pero la
+        // importación no se detiene (compatibilidad con periodos históricos).
+        const missingContext = missingContextDimensions(metadata.dimensions)
+        checks.push({
+          name: 'GA4 dimensiones de contexto',
+          ok: missingContext.length === 0 ? true : null,
+          detail:
+            missingContext.length === 0
+              ? `${EVENT_CONTEXT_DIMENSIONS.map((entry) => entry.dimension).join(', ')} registradas (desglose completo)`
+              : `sin registrar: ${missingContext.join(', ')} (se escribe "${NOT_SET}" hasta que se creen en GA4)`,
+        })
       } catch (error) {
         checks.push({ name: 'GA4 Data API', ok: false, detail: errorMessage(error) })
       }
     }
 
-    if (!resolved.googleClientEmail || !resolved.googlePrivateKey || !resolved.adsCustomerId || !resolved.adsDeveloperToken) {
+    if (!resolved.googleClientEmail || !resolved.googlePrivateKey || !resolved.adsCustomerId) {
       checks.push({ name: 'Google Ads API', ok: null, detail: 'sin credenciales de Google Ads' })
     } else {
       try {
         const client = createAdsClient({
           customerId: resolved.adsCustomerId,
-          developerToken: resolved.adsDeveloperToken,
           loginCustomerId: resolved.adsLoginCustomerId,
           fetch: authorizedFetch(
             createServiceAccountTokens({
