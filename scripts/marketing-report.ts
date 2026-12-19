@@ -29,7 +29,16 @@ function money(value: number, currency: string | null): string {
 function printReport(report: PeriodReport): void {
   process.stdout.write(`Periodo ${report.from} → ${report.to}\n`)
   process.stdout.write(
-    `\nTráfico\n  sesiones ........ ${report.traffic.sessions}\n  usuarios activos  ${report.traffic.activeUsers}\n  páginas vistas .. ${report.traffic.views}\n`,
+    [
+      '',
+      'Tráfico',
+      `  sesiones ............... ${report.traffic.sessions}`,
+      `  usuarios activos ....... ${report.traffic.activeUsers}`,
+      `  usuarios nuevos ........ ${report.traffic.newUsers}`,
+      `  sesiones con interacción ${report.traffic.engagedSessions}`,
+      `  páginas vistas ......... ${report.traffic.views}`,
+      '',
+    ].join('\n'),
   )
   process.stdout.write(
     [
@@ -55,17 +64,38 @@ function printReport(report: PeriodReport): void {
   process.stdout.write(
     [
       'Tasas',
-      `  whatsapp / sesión ....... ${percent(report.derived.whatsappRate)}`,
-      `  envíos / sesión ......... ${percent(report.derived.formRate)}`,
-      `  principales / sesión .... ${percent(report.derived.primaryConversionRate)}`,
+      `  interacción / sesión .... ${percent(report.rates.engagementRate)}`,
+      `  whatsapp / sesión ....... ${percent(report.rates.whatsappRate)}`,
+      `  envíos / sesión ......... ${percent(report.rates.formRate)}`,
+      `  principales / sesión .... ${percent(report.rates.primaryConversionRate)}`,
       `  coste / principal ....... ${
-        report.derived.costPerPrimaryConversion == null
+        report.rates.costPerPrimaryConversion == null
           ? '— (sin inversión o sin conversiones)'
-          : money(report.derived.costPerPrimaryConversion, report.currency)
+          : money(report.rates.costPerPrimaryConversion, report.currency)
       }`,
       '',
     ].join('\n'),
   )
+  for (const [title, rows] of [
+    ['Canales', report.breakdowns.channel],
+    ['Landings', report.breakdowns.landing],
+    ['Campañas', report.breakdowns.campaign],
+  ] as const) {
+    if (rows.length === 0) continue
+    process.stdout.write(
+      [`\n${title}`, ...rows.map((row) => `  ${row.label ?? row.key} · ${row.sessions} sesiones`)].join('\n') + '\n',
+    )
+  }
+  if (report.breakdowns.event.length > 0) {
+    process.stdout.write(
+      [
+        '\nEventos',
+        ...report.breakdowns.event.map(
+          (row) => `  ${row.eventName}${row.formName === '(not set)' ? '' : ` [${row.formName}]`} · ${row.count}`,
+        ),
+      ].join('\n') + '\n',
+    )
+  }
   for (const note of report.notes) process.stdout.write(`nota: ${note}\n`)
 }
 

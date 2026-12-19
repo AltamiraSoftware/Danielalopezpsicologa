@@ -1,7 +1,7 @@
 /**
  * AUTO-GENERADO por scripts/generate-marketing-types.mjs — NO EDITAR A MANO.
  * Fuente: docs/Daniela_v2.sql
- * sha256 del contrato: 9b4d66a9cf2d3a3d42a091614210c7dc3d0c7dfff8843308ec40b3d4deaf0f2c
+ * sha256 del contrato: a54a73d4559db412cfed0ebf3597a17df342a086f31fa089b4451d0b37ab0ae5
  * Regenerar: npm run marketing:types
  */
 
@@ -190,6 +190,7 @@ export type MktGa4EventsRow = {
   event_count: number
   total_users: number
   key_events: number
+  form_name: string
 }
 
 export type MktGa4EventsInsert = {
@@ -206,6 +207,7 @@ export type MktGa4EventsInsert = {
   event_count: number
   total_users: number
   key_events: number
+  form_name?: string
 }
 
 export type MktAdsCampaignsRow = {
@@ -431,6 +433,7 @@ export type MktVGa4EventsRow = {
   event_count: number
   total_users: number
   key_events: number
+  form_name: string
 }
 
 export type MktVAdsCampaignsRow = {
@@ -577,7 +580,7 @@ export type Database = {
   }
 }
 
-export const CONTRACT_SHA256 = '9b4d66a9cf2d3a3d42a091614210c7dc3d0c7dfff8843308ec40b3d4deaf0f2c'
+export const CONTRACT_SHA256 = 'a54a73d4559db412cfed0ebf3597a17df342a086f31fa089b4451d0b37ab0ae5'
 export const CONTRACT_DATASETS = [
   'ga4_totals',
   'ga4_traffic',

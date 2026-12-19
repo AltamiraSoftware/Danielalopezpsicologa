@@ -104,12 +104,15 @@ const pascal = (value) => value.replace(/(^|_)([a-z0-9])/g, (_, __, c) => c.toUp
 
 /** Parsea el contrato completo. Exportado para los tests de integridad. */
 export function parseContract(sql) {
+  // Los comentarios de línea se descartan antes de partir por comas: un `--` con
+  // comas dentro (explicando una columna) rompería el troceado de la tabla.
+  const source = sql.replace(/--[^\n]*/g, '')
   const tables = []
   const tableRe = /create table if not exists public\.(\w+)\s*\(/g
   let match
-  while ((match = tableRe.exec(sql))) {
+  while ((match = tableRe.exec(source))) {
     const name = match[1]
-    const { body } = readParenBody(sql, match.index + match[0].length - 1)
+    const { body } = readParenBody(source, match.index + match[0].length - 1)
     const columns = []
     const primaryKey = []
     for (const part of splitTopLevel(body)) {
@@ -146,13 +149,13 @@ export function parseContract(sql) {
 
   const views = []
   const viewRe = /create or replace view public\.(\w+)[\s\S]*?from public\.(\w+)\s+f\b/g
-  while ((match = viewRe.exec(sql))) {
+  while ((match = viewRe.exec(source))) {
     views.push({ name: match[1], source: match[2] })
   }
 
   const functions = []
   const fnRe = /create or replace function public\.(\w+)\(([^)]*)\)/g
-  while ((match = fnRe.exec(sql))) {
+  while ((match = fnRe.exec(source))) {
     const args = match[2]
       .split(',')
       .map((a) => a.trim())

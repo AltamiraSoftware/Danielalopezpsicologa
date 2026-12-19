@@ -103,6 +103,9 @@ export const DATASETS: Record<DatasetName, DatasetDescriptor> = {
       'event_channel',
       'event_location',
       'page_context',
+      // v2.2: el formulario entra en la clave para que dos filas iguales salvo
+      // `form_name` (contacto vs llamada gratuita) puedan coexistir.
+      'form_name',
     ],
     sumMetrics: ['event_count', 'total_users', 'key_events'],
     requiresCurrency: false,

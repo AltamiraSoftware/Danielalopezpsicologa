@@ -237,7 +237,7 @@ describe('GA4 eventos: un único informe', () => {
     'sessionCampaignName',
     'customEvent:channel',
     'customEvent:location',
-    'customEvent:page_context',
+    'customEvent:form_name',
   ]
   const ALL_METRICS = ['eventCount', 'totalUsers', 'keyEvents']
 
@@ -256,7 +256,7 @@ describe('GA4 eventos: un único informe', () => {
         { value: 'campana' },
         { value: 'organic' },
         { value: 'home_cta' },
-        { value: 'hero' },
+        { value: 'lead_form_success' },
       ].map((item) => ({ value: item.value })),
       metricValues: ALL_METRICS.map((name) => ({ value: name === 'eventCount' ? '1' : '1' })),
     })),
@@ -281,7 +281,9 @@ describe('GA4 eventos: un único informe', () => {
     const dimensions = reports[0].body.dimensions.map((item: { name: string }) => item.name)
     expect(dimensions).toHaveLength(9)
     expect(dimensions).not.toContain('date')
-    expect(dimensions).toContain('customEvent:page_context')
+    expect(dimensions).toContain('customEvent:form_name')
+    // v2.2: `page_context` no la enviaba nadie; su hueco lo ocupa `form_name`.
+    expect(dimensions).not.toContain('customEvent:page_context')
     expect(reports[0].body.dimensionFilter.filter.inListFilter.values).toEqual([...ALLOWED_EVENTS])
     expect(reports[0].body.dimensionFilter.filter.inListFilter.values).not.toContain('page_view')
   })
@@ -299,7 +301,8 @@ describe('GA4 eventos: un único informe', () => {
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
     for (const row of result.rows) {
       expect(row.event_name).toBe('click_whatsapp')
-      expect(row.page_context).toBe('hero')
+      expect(row.form_name).toBe('lead_form_success')
+      expect(row.page_context).toBe('(not set)')
       expect(row.event_channel).toBe('organic')
       expect(row.event_location).toBe('home_cta')
       expect(row.page_path).toBe('/contacto')
@@ -345,6 +348,7 @@ describe('GA4 eventos: un único informe', () => {
       event_channel: '(not set)',
       event_location: '(not set)',
       page_context: '(not set)',
+      form_name: '(not set)',
     })
     expect(result.notes?.some((note) => note.includes('desglose de contexto incompleto'))).toBe(true)
   })
@@ -377,23 +381,51 @@ describe('GA4 eventos permitidos (plan)', () => {
     expect(values.filter((event) => event === 'form_submit')).toHaveLength(1)
   })
 
-  it('añade las dimensiones de contexto disponibles hasta el límite de nueve', () => {
+  it('añade las dimensiones disponibles hasta el límite de nueve, con form_name primero', () => {
     const plan = eventsPlan([
       'eventName',
       'pagePath',
       'customEvent:channel',
       'customEvent:location',
+      'customEvent:form_name',
       'customEvent:page_context',
     ])
     expect(plan.dimensions).toHaveLength(9)
     expect(plan.dimensions.slice(6)).toEqual([
+      'customEvent:form_name',
       'customEvent:channel',
       'customEvent:location',
-      'customEvent:page_context',
     ])
-    expect(missingContextDimensions(['customEvent:channel'])).toEqual([
+    // `page_context` ya no se pide ni aunque esté registrada.
+    expect(plan.dimensions).not.toContain('customEvent:page_context')
+    expect(missingContextDimensions(['customEvent:channel'])).toEqual(['customEvent:location'])
+  })
+
+  it('sin form_name en GA4 no lo inventa: escribe (not set) y no pide la dimensión', () => {
+    const plan = eventsPlan(['eventName', 'pagePath', 'customEvent:channel', 'customEvent:location'])
+    expect(plan.dimensions).toEqual([
+      'eventName',
+      'pagePath',
+      'sessionSource',
+      'sessionMedium',
+      'sessionCampaignId',
+      'sessionCampaignName',
+      'customEvent:channel',
       'customEvent:location',
-      'customEvent:page_context',
     ])
+    const mapped = plan.map({
+      dimensions: {
+        eventName: 'form_submit',
+        pagePath: '/contacto',
+        sessionSource: 'google',
+        sessionMedium: 'organic',
+        sessionCampaignId: '',
+        sessionCampaignName: '',
+        channel: 'organic',
+        location: 'home_cta',
+      },
+      metrics: { event_count: '4', total_users: '4', key_events: '0' },
+    })
+    expect(mapped.form_name).toBe('(not set)')
   })
 })

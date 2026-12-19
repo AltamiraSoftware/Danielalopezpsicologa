@@ -27,6 +27,25 @@ import type { Runtime } from '../../lib/marketing/runtime'
 import type { DatasetFetcher } from '../../lib/marketing/sync'
 import { createHarness } from './helpers/pglite'
 
+/** Fila de eventos con la forma que escribe el importador tras la v2.2. */
+function importedEventRow(eventName: string, formName: string, count = 1) {
+  return {
+    event_name: eventName,
+    page_path: '/contacto',
+    source: 'google',
+    medium: 'organic',
+    campaign_id: '(not set)',
+    campaign_name: '(not set)',
+    event_channel: '(not set)',
+    event_location: '(not set)',
+    page_context: '(not set)',
+    form_name: formName,
+    event_count: count,
+    total_users: count,
+    key_events: '0.00000000',
+  }
+}
+
 const DAY = '2026-12-16'
 const NOW = new Date('2026-12-18T09:00:00Z')
 
@@ -45,6 +64,8 @@ const EVENT_ROWS = [
   event_channel: '(not set)',
   event_location: '(not set)',
   page_context: '(not set)',
+  // v2.2: el plan de GA4 siempre escribe la columna (aunque GA4 no la exponga).
+  form_name: '(not set)',
   event_count: row.event_count,
   total_users: row.event_count,
   key_events: '0.00000000',
@@ -74,14 +95,14 @@ const fetcher: DatasetFetcher = {
   },
 }
 
-function runtimeFor(db: Runtime['db']): Runtime {
+function runtimeFor(db: Runtime['db'], fetcherImpl: DatasetFetcher = fetcher): Runtime {
   return {
     env: envFor(),
     db,
     logger: createMemoryLogger(),
     timeZone: 'Europe/Madrid',
     dryRun: false,
-    fetcherFor: () => fetcher,
+    fetcherFor: () => fetcherImpl,
     accountIdFor: (source) => (source === 'ga4' ? '537600524' : '3691052546'),
     summaryOf: () => ({
       dataset: 'ga4_totals',
@@ -150,5 +171,66 @@ describe('conciliación GA4 ↔ Supabase (simulación)', () => {
     expect(countConversions(rows).primary).toBe(23)
     // Una sola versión vigente por día: la vista no acumula importaciones.
     expect(Number(current[0].n)).toBe(1)
+  })
+})
+
+/**
+ * v2.2: dos `form_submit` idénticos salvo `form_name`. Antes de la migración
+ * chocaban en la clave primaria y una de las dos conversiones se perdía.
+ */
+describe('conciliación GA4 ↔ Supabase con form_name (v2.2)', () => {
+  const formRows = [
+    importedEventRow('form_submit', 'lead_form_success', 2),
+    importedEventRow('form_submit', 'free_call_form_success', 1),
+  ]
+  const splitFetcher: DatasetFetcher = {
+    async preflight(descriptor) {
+      return descriptor.requiresCurrency ? { currency: 'EUR' } : {}
+    },
+    async fetch(descriptor) {
+      return { rows: descriptor.dataset === 'ga4_events' ? formRows : [] }
+    },
+  }
+
+  it('guarda las dos filas y las clasifica por formulario', async () => {
+    const harness = await createHarness()
+    const summary = await runBackfill({ runtime: runtimeFor(harness.client, splitFetcher), args, now: NOW })
+
+    const rows = await harness.rows<{ event_name: string; event_count: number; form_name: string }>(
+      'select event_name, event_count, form_name from public.mkt_v_ga4_events order by form_name',
+    )
+    await harness.close()
+
+    expect(summary.ok).toBe(true)
+    // Dos filas distintas, no una sobrescrita ni dos duplicadas.
+    expect(rows).toEqual([
+      { event_name: 'form_submit', event_count: 1, form_name: 'free_call_form_success' },
+      { event_name: 'form_submit', event_count: 2, form_name: 'lead_form_success' },
+    ])
+
+    const conversions = countConversions(rows)
+    expect(conversions).toMatchObject({
+      contactForm: 2,
+      freeCall: 1,
+      unattributedForms: 0,
+      formRequests: 3,
+      primary: 3,
+    })
+  })
+
+  it('un período sin form_name en GA4 se guarda como (not set), nunca como NULL', async () => {
+    const harness = await createHarness()
+    await runBackfill({ runtime: runtimeFor(harness.client), args, now: NOW })
+    const stored = await harness.rows<{ form_name: string; n: number }>(
+      `select form_name, count(*)::int as n from public.mkt_v_ga4_events
+        where event_name = 'form_submit' group by form_name`,
+    )
+    const nulls = await harness.rows<{ n: number }>(
+      'select count(*)::int as n from public.mkt_ga4_events where form_name is null',
+    )
+    await harness.close()
+
+    expect(stored).toEqual([{ form_name: '(not set)', n: 1 }])
+    expect(Number(nulls[0].n)).toBe(0)
   })
 })

@@ -37,11 +37,17 @@ describe('informe · tráfico y conversiones', () => {
       ads: ADS,
     })
 
-    expect(report.traffic).toEqual({ sessions: 90, activeUsers: 74, views: 125 })
+    expect(report.traffic).toEqual({
+      sessions: 90,
+      activeUsers: 74,
+      newUsers: 0,
+      engagedSessions: 0,
+      views: 125,
+    })
     expect(report.conversions.primaryConversions).toBe(23)
-    expect(report.derived.whatsappRate).toBeCloseTo(0.2111, 4)
-    expect(report.derived.formRate).toBeCloseTo(0.0444, 4)
-    expect(report.derived.primaryConversionRate).toBeCloseTo(0.2556, 4)
+    expect(report.rates.whatsappRate).toBeCloseTo(0.2111, 4)
+    expect(report.rates.formRate).toBeCloseTo(0.0444, 4)
+    expect(report.rates.primaryConversionRate).toBeCloseTo(0.2556, 4)
   })
 
   it('clasifica por form_name cuando GA4 lo expone', () => {
@@ -109,17 +115,17 @@ describe('informe · tráfico y conversiones', () => {
   it('con 0 conversiones las tasas son 0 y el coste por conversión no se calcula', () => {
     const report = buildPeriodReport({ range: RANGE, traffic: [{ sessions: 40 }], events: [], ads: ADS })
 
-    expect(report.derived.whatsappRate).toBe(0)
-    expect(report.derived.primaryConversionRate).toBe(0)
-    expect(report.derived.costPerPrimaryConversion).toBeNull()
+    expect(report.rates.whatsappRate).toBe(0)
+    expect(report.rates.primaryConversionRate).toBe(0)
+    expect(report.rates.costPerPrimaryConversion).toBeNull()
     expect(report.notes.join(' ')).toContain('ninguna conversión real')
   })
 
   it('sin sesiones las tasas son null, no 0', () => {
     const report = buildPeriodReport({ range: RANGE, traffic: [], events: [], ads: [] })
-    expect(report.derived.whatsappRate).toBeNull()
-    expect(report.derived.formRate).toBeNull()
-    expect(report.derived.primaryConversionRate).toBeNull()
+    expect(report.rates.whatsappRate).toBeNull()
+    expect(report.rates.formRate).toBeNull()
+    expect(report.rates.primaryConversionRate).toBeNull()
   })
 })
 
@@ -139,7 +145,7 @@ describe('informe · inversión', () => {
     expect(report.ads.costEUR).toBe(30)
     expect(report.ads.currency).toBe('EUR')
     // 30 € / 23 conversiones principales
-    expect(report.derived.costPerPrimaryConversion).toBeCloseTo(1.3043, 4)
+    expect(report.rates.costPerPrimaryConversion).toBeCloseTo(1.3043, 4)
   })
 
   it('con 0 gasto el coste por conversión es null', () => {
@@ -151,7 +157,7 @@ describe('informe · inversión', () => {
     })
 
     expect(report.ads.costEUR).toBe(0)
-    expect(report.derived.costPerPrimaryConversion).toBeNull()
+    expect(report.rates.costPerPrimaryConversion).toBeNull()
   })
 
   it('mezclar divisas invalida el coste agregado', () => {
@@ -167,13 +173,13 @@ describe('informe · inversión', () => {
 
     expect(report.mixedCurrency).toBe(true)
     expect(report.currency).toBeNull()
-    expect(report.derived.costPerPrimaryConversion).toBeNull()
+    expect(report.rates.costPerPrimaryConversion).toBeNull()
     expect(report.notes.join(' ')).toContain('divisas')
   })
 })
 
 describe('informe · lectura de las vistas', () => {
-  it('consulta las tres vistas y falla si una no responde', async () => {
+  it('consulta las cinco vistas y falla si una no responde', async () => {
     const calls: Array<{ view: string; from: string; to: string }> = []
     const reader = {
       async selectRange(view: string, range: ReportRange) {
@@ -185,11 +191,13 @@ describe('informe · lectura de las vistas', () => {
     }
 
     const report = await readPeriodReport(reader, RANGE)
-    expect(calls).toHaveLength(3)
+    expect(calls).toHaveLength(5)
     expect(calls.map((call) => call.view).sort()).toEqual([
       'mkt_v_ads_campaigns',
       'mkt_v_ga4_events',
+      'mkt_v_ga4_landings',
       'mkt_v_ga4_totals',
+      'mkt_v_ga4_traffic',
     ])
     expect(calls.every((call) => call.from === RANGE.from && call.to === RANGE.to)).toBe(true)
     expect(report.conversions.primaryConversions).toBe(3)

@@ -1,4 +1,8 @@
--- Daniela v2.1 | Ejecutar TODO en consulta nueva. Compatible con v2 parcial.
+-- Daniela v2.2 | Ejecutar TODO en consulta nueva. Compatible con v2.x.
+-- v2.2: mkt_ga4_events incorpora `form_name` (columna + clave primaria) para
+--   separar formulario de contacto / llamada gratuita / envíos no atribuidos.
+--   Una base que ya tenga v2.1 necesita además `docs/migrations/2026-12-19-form_name.sql`
+--   (este fichero no altera tablas existentes: usa `create table if not exists`).
 begin;
 create table if not exists public.mkt_runs (
  id bigint generated always as identity primary key,
@@ -155,7 +159,12 @@ create table if not exists public.mkt_ga4_events (
  event_count bigint check(event_count>=0) not null,
  total_users bigint check(total_users>=0) not null,
  key_events numeric(24,8) not null,
- primary key(run_id,event_name,page_path,source,medium,campaign_id,campaign_name,event_channel,event_location,page_context)
+ -- v2.2: `form_name` va al final a propósito: `alter table ... add column` la
+ -- deja al final, así la vista `mkt_v_ga4_events` (`f.*`) la recibe también al
+ -- final y `create or replace view` funciona igual en base nueva y migrada.
+ -- Histórico: `(not set)`; nunca se reasigna al formulario de contacto.
+ form_name text check(char_length(form_name) between 1 and 200) not null default '(not set)',
+ primary key(run_id,event_name,page_path,source,medium,campaign_id,campaign_name,event_channel,event_location,page_context,form_name)
 );
 alter table public.mkt_ga4_events enable row level security;
 revoke all on public.mkt_ga4_events from public, anon, authenticated, service_role;

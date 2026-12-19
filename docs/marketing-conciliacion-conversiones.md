@@ -306,10 +306,9 @@ una segunda capa: valida forma, no firma.
 
 ## 12. Qué queda pendiente para 1.6.15
 
-1. **Registrar `customEvent:form_name` en GA4** (lo hace el propietario) y, cuando
-   exista, aprobar la migración del contrato y sacrificar `customEvent:page_context`
-   (análisis medido en §5). Sin eso, `contactForm` y `freeCall` seguirán en 0 y
-   todo envío quedará en `unattributedForms`.
+1. **Registrar `customEvent:form_name` en GA4** (lo hace el propietario) y ejecutar
+   la migración del contrato (§13). Sin el registro, `contactForm` y `freeCall`
+   seguirán en 0 y todo envío quedará en `unattributedForms`.
 2. **Construir el dashboard** sobre `readPeriodReport`; el servicio ya devuelve
    tráfico, conversiones, inversión y tasas.
 3. **Medir la llamada gratuita** por otra vía mientras no haya `form_name`
@@ -318,3 +317,54 @@ una segunda capa: valida forma, no firma.
    conversión (es local, fuera de Git).
 5. Vigilar el primer run del schedule en producción (`15 4 * * *` UTC) y que
    `form_submit` siga entrando con el cron de 3 días.
+
+## 13. Contrato v2.2: `form_name`
+
+El 19-12-2026 el contrato pasa de v2.1 a **v2.2**: `public.mkt_ga4_events`
+incorpora `form_name` (`text not null default '(not set)'`, al final de la tabla)
+y la columna entra en la clave primaria:
+
+```
+(run_id, event_name, page_path, source, medium, campaign_id, campaign_name,
+ event_channel, event_location, page_context, form_name)
+```
+
+**Por qué en la clave.** Dentro de un mismo run y día, dos `form_submit` pueden
+diferir solo en el formulario. Sin `form_name` en la PK, la segunda fila choca
+con la primera y una de las dos conversiones desaparece. Pedir la dimensión a
+GA4 sin migrar la clave **empeora** el dato en vez de mejorarlo.
+
+**Por qué no hay `UPDATE` en la migración.** `mkt_ga4_events` lleva el trigger
+`mkt_check_open`, que rechaza cualquier escritura en un run que no esté
+`running`. Un `update ... set form_name` sobre runs ya publicados fallaría con
+`RUN_CLOSED`. El `add column ... not null default` de Postgres 11+ rellena las
+filas existentes sin reescribirlas y sin disparar triggers: el histórico queda en
+`(not set)` sin tocarlo.
+
+**Impacto sobre el histórico.** Ninguno más allá de eso: no se borra, no se
+recarga y no se reasigna nada. Los envíos anteriores siguen en
+`unattributedForms`; la clasificación por formulario empieza con el primer día
+que traiga `form_name` de GA4.
+
+**Migración**: `docs/migrations/2026-12-19-form_name.sql` (idempotente, no
+destructiva, conserva RLS/permisos/triggers/vistas). Una base nueva puede
+aplicar `docs/Daniela_v2.sql` directamente: ya es v2.2.
+
+**Pasos del propietario** (nadie más los ejecuta):
+
+1. Supabase → proyecto `kjwlmtbfyezodvppgixp` → SQL Editor.
+2. SQL Editor → pegar el contenido de la migración → *Run*. Es una transacción.
+3. Verificar: `form_name` la última columna, `is_nullable = NO`, `default '(not set)'`,
+   la PK con 11 columnas y `select form_name, count(*) ... group by 1` sin nulos.
+4. Registrar `customEvent:form_name` en GA4 (Admin → Dimensiones personalizadas,
+   ámbito de evento) si aún no está.
+5. `npm run marketing:doctor` y, cuando GA4 ya la exponga, `npm run marketing:backfill`
+   del día en curso para comprobar que `contactForm`/`freeCall` dejan de ser 0.
+
+**Contrato de lectura para el dashboard (1.6.15-B)**:
+`readPeriodReport(reader, { from, to }) → PeriodReport` con `traffic`,
+`conversions` (`whatsapp`, `contactForm`, `freeCall`, `unattributedForms`,
+`formRequests`, `primaryConversions`), `ads`, `rates` y `breakdowns`
+(`channel`, `landing`, `campaign`, `event`). Se lee de cinco vistas
+(`mkt_v_ga4_totals`, `mkt_v_ga4_traffic`, `mkt_v_ga4_landings`,
+`mkt_v_ga4_events`, `mkt_v_ads_campaigns`) en paralelo.

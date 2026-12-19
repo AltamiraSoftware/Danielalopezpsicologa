@@ -1,12 +1,15 @@
 /**
  * Informe de conversiones de solo lectura para el dashboard (1.6.15).
  *
- * Junta las tres fuentes del contrato en un único objeto por rango de fechas:
+ * Junta las fuentes del contrato en un único objeto por rango de fechas:
  *
- * - tráfico (`mkt_v_ga4_totals`): sesiones, usuarios activos y páginas vistas;
+ * - tráfico (`mkt_v_ga4_totals`): sesiones, usuarios (activos y nuevos),
+ *   sesiones con interacción y páginas vistas;
  * - conversiones (`mkt_v_ga4_events`) resueltas con `countConversions`, que es
  *   la única fuente de verdad y evita el doble conteo GA4/GTM;
- * - inversión (`mkt_v_ads_campaigns`): impresiones, clics y coste.
+ * - inversión (`mkt_v_ads_campaigns`): impresiones, clics y coste;
+ * - desgloses (`mkt_v_ga4_traffic`, `mkt_v_ga4_landings`, `mkt_v_ga4_events`):
+ *   canal, landing, campaña y evento.
  *
  * Reglas:
  * - Las **conversiones de Google Ads no se usan**: el seguimiento de Ads mezcla
@@ -21,7 +24,7 @@
  * Es solo lectura: no escribe ni publica nada y no construye interfaz.
  */
 
-import { countConversions, type ConversionRow } from './conversions'
+import { countConversions, countByEvent, type ConversionRow } from './conversions'
 
 export type ReportRange = {
   /** Primer día incluido, `YYYY-MM-DD`. */
@@ -33,7 +36,24 @@ export type ReportRange = {
 export type TrafficRow = {
   sessions?: number | string | null
   active_users?: number | string | null
+  new_users?: number | string | null
+  engaged_sessions?: number | string | null
   views?: number | string | null
+}
+
+export type ChannelRow = TrafficRow & {
+  channel_group?: string | null
+}
+
+export type LandingRow = {
+  landing_path?: string | null
+  sessions?: number | string | null
+  engaged_sessions?: number | string | null
+}
+
+export type CampaignRow = TrafficRow & {
+  campaign_id?: string | null
+  campaign_name?: string | null
 }
 
 export type AdsReportRow = {
@@ -46,7 +66,28 @@ export type AdsReportRow = {
 export type TrafficTotals = {
   sessions: number
   activeUsers: number
+  newUsers: number
+  engagedSessions: number
   views: number
+}
+
+/** Fila de desglose: siempre con la misma forma, para que la interfaz sea simple. */
+export type BreakdownRow = {
+  /** Valor de la dimensión (`Organic Search`, `/contacto`, `123`, …). */
+  key: string
+  /** Nombre legible cuando la dimensión tiene id y nombre (campañas). */
+  label: string | null
+  sessions: number
+  engagedSessions: number
+  views: number
+}
+
+/** Desglose por evento: qué se hizo, cuántas veces y con qué formulario. */
+export type EventBreakdownRow = {
+  eventName: string
+  /** `(not set)` cuando el envío no se puede atribuir a un formulario. */
+  formName: string
+  count: number
 }
 
 export type ReportInput = {
@@ -54,16 +95,16 @@ export type ReportInput = {
   traffic: readonly TrafficRow[]
   events: readonly ConversionRow[]
   ads: readonly AdsReportRow[]
+  /** Desgloses: opcionales, para no romper llamadas sin esas vistas. */
+  channels?: readonly ChannelRow[]
+  landings?: readonly LandingRow[]
+  campaigns?: readonly CampaignRow[]
 }
 
 export type PeriodReport = {
   from: string
   to: string
-  traffic: {
-    sessions: number
-    activeUsers: number
-    views: number
-  }
+  traffic: TrafficTotals
   conversions: {
     whatsapp: number
     contactForm: number
@@ -81,13 +122,21 @@ export type PeriodReport = {
     /** Coste en la divisa de la cuenta, ya dividido por 1e6. */
     costEUR: number
     currency: string | null
-    /** `true` si el rango mezcla divisas: el coste agregado no es comparable. */
   }
-  derived: {
+  rates: {
+    /** `engagedSessions / sessions`. */
+    engagementRate: number | null
     whatsappRate: number | null
     formRate: number | null
     primaryConversionRate: number | null
+    /** `null` sin inversión, sin conversiones reales o con divisas mezcladas. */
     costPerPrimaryConversion: number | null
+  }
+  breakdowns: {
+    channel: BreakdownRow[]
+    landing: BreakdownRow[]
+    campaign: BreakdownRow[]
+    event: EventBreakdownRow[]
   }
   currency: string | null
   mixedCurrency: boolean
@@ -118,6 +167,40 @@ function microsToCurrency(value: number): number {
   return Math.round(value) / 1_000_000
 }
 
+function keyOf(value: unknown, fallback: string): string {
+  const text = value == null ? '' : String(value).trim()
+  return text === '' ? fallback : text
+}
+
+/**
+ * Agrupa filas de sesiones por una dimensión y las ordena por sesiones.
+ * Un `Map` acumula, así que dos filas del mismo canal en días distintos suman.
+ */
+function groupBreakdown<T extends { sessions?: unknown }>(
+  rows: readonly T[],
+  key: (row: T) => { key: string; label?: string | null },
+): BreakdownRow[] {
+  const totals = new Map<string, BreakdownRow>()
+  for (const row of rows) {
+    const identified = key(row)
+    const current = totals.get(identified.key) ?? {
+      key: identified.key,
+      label: identified.label ?? null,
+      sessions: 0,
+      engagedSessions: 0,
+      views: 0,
+    }
+    current.sessions += nonNegative(row.sessions as number | string | null | undefined)
+    const asTraffic = row as TrafficRow
+    current.engagedSessions += nonNegative(asTraffic.engaged_sessions)
+    current.views += nonNegative(asTraffic.views)
+    totals.set(identified.key, current)
+  }
+  return Array.from(totals.values()).sort(
+    (a, b) => b.sessions - a.sessions || a.key.localeCompare(b.key),
+  )
+}
+
 /**
  * Construye el informe del periodo. Función pura: los tests le pasan filas
  * sintéticas con la forma de las vistas del contrato.
@@ -127,9 +210,11 @@ export function buildPeriodReport(input: ReportInput): PeriodReport {
     (totals, row) => ({
       sessions: totals.sessions + nonNegative(row.sessions),
       activeUsers: totals.activeUsers + nonNegative(row.active_users),
+      newUsers: totals.newUsers + nonNegative(row.new_users),
+      engagedSessions: totals.engagedSessions + nonNegative(row.engaged_sessions),
       views: totals.views + nonNegative(row.views),
     }),
-    { sessions: 0, activeUsers: 0, views: 0 },
+    { sessions: 0, activeUsers: 0, newUsers: 0, engagedSessions: 0, views: 0 },
   )
 
   const conversions = countConversions(input.events)
@@ -171,6 +256,31 @@ export function buildPeriodReport(input: ReportInput): PeriodReport {
     notes.push('hay inversión pero ninguna conversión real en el periodo: no se calcula coste por conversión.')
   }
 
+  // Desglose por evento: se agrupa por (evento, formulario) para que dos
+  // `form_submit` idénticos salvo `form_name` no se fundan en una sola fila.
+  const eventBuckets = new Map<string, EventBreakdownRow>()
+  for (const row of input.events) {
+    const eventName = keyOf(row.event_name, '(not set)')
+    const formName = keyOf(row.form_name, '(not set)')
+    const id = `${eventName}\u0000${formName}`
+    const current = eventBuckets.get(id) ?? { eventName, formName, count: 0 }
+    current.count += nonNegative(row.event_count as number | string | null | undefined)
+    eventBuckets.set(id, current)
+  }
+
+  // `countByEvent` se usa como control: la suma de los desgloses de evento debe
+  // coincidir con el recuento por nombre (si no, se avisa en las notas).
+  const byEvent = countByEvent(input.events)
+  const eventTotals = new Map<string, number>()
+  for (const bucket of eventBuckets.values()) {
+    eventTotals.set(bucket.eventName, (eventTotals.get(bucket.eventName) ?? 0) + bucket.count)
+  }
+  for (const [eventName, expected] of byEvent) {
+    if ((eventTotals.get(eventName) ?? 0) !== expected) {
+      notes.push(`el desglose de \`${eventName}\` no cuadra con su recuento (${expected}).`)
+    }
+  }
+
   return {
     from: input.range.from,
     to: input.range.to,
@@ -190,11 +300,27 @@ export function buildPeriodReport(input: ReportInput): PeriodReport {
       costEUR: microsToCurrency(costMicros),
       currency,
     },
-    derived: {
+    rates: {
+      engagementRate: ratio(traffic.engagedSessions, traffic.sessions),
       whatsappRate: ratio(conversions.whatsapp, traffic.sessions),
       formRate: ratio(conversions.formRequests, traffic.sessions),
       primaryConversionRate: ratio(conversions.primary, traffic.sessions),
       costPerPrimaryConversion,
+    },
+    breakdowns: {
+      channel: groupBreakdown(input.channels ?? [], (row) => ({
+        key: keyOf(row.channel_group, '(not set)'),
+      })),
+      landing: groupBreakdown(input.landings ?? [], (row) => ({
+        key: keyOf(row.landing_path, '(not set)'),
+      })),
+      campaign: groupBreakdown(input.campaigns ?? [], (row) => ({
+        key: keyOf(row.campaign_id, '-'),
+        label: keyOf(row.campaign_name, '') || null,
+      })),
+      event: Array.from(eventBuckets.values()).sort(
+        (a, b) => b.count - a.count || a.eventName.localeCompare(b.eventName),
+      ),
     },
     currency,
     mixedCurrency,
@@ -207,6 +333,8 @@ export const REPORT_VIEWS = {
   traffic: 'mkt_v_ga4_totals',
   events: 'mkt_v_ga4_events',
   ads: 'mkt_v_ads_campaigns',
+  channels: 'mkt_v_ga4_traffic',
+  landings: 'mkt_v_ga4_landings',
 } as const
 
 type ViewResult = { data: unknown[] | null; error: { message: string } | null }
@@ -238,24 +366,37 @@ export function createSupabaseReportReader(client: {
   }
 }
 
-/** Informe del periodo leyendo las tres vistas. Lanza si alguna consulta falla. */
+/**
+ * Informe del periodo leyendo las cinco vistas. Lanza si alguna consulta falla:
+ * un desglose vacío por un error de permisos se leería como «sin datos».
+ */
 export async function readPeriodReport(reader: ReportReader, range: ReportRange): Promise<PeriodReport> {
-  const [traffic, events, ads] = await Promise.all([
+  const [traffic, events, ads, channels, landings] = await Promise.all([
     reader.selectRange(REPORT_VIEWS.traffic, range),
     reader.selectRange(REPORT_VIEWS.events, range),
     reader.selectRange(REPORT_VIEWS.ads, range),
+    reader.selectRange(REPORT_VIEWS.channels, range),
+    reader.selectRange(REPORT_VIEWS.landings, range),
   ])
-  for (const [name, result] of [
-    ['tráfico', traffic],
-    ['eventos', events],
-    ['Ads', ads],
+  for (const [name, view, result] of [
+    ['tráfico', REPORT_VIEWS.traffic, traffic],
+    ['eventos', REPORT_VIEWS.events, events],
+    ['Ads', REPORT_VIEWS.ads, ads],
+    ['canales', REPORT_VIEWS.channels, channels],
+    ['landings', REPORT_VIEWS.landings, landings],
   ] as const) {
-    if (result.error) throw new Error(`no se pudo leer ${name} (${REPORT_VIEWS.traffic}): ${result.error.message}`)
+    if (result.error) throw new Error(`no se pudo leer ${name} (${view}): ${result.error.message}`)
   }
+  const trafficRows = (traffic.data ?? []) as TrafficRow[]
+  // La campaña se agrupa con las filas de tráfico (ya traen id y nombre).
+  const campaignRows = (channels.data ?? []) as CampaignRow[]
   return buildPeriodReport({
     range,
-    traffic: (traffic.data ?? []) as TrafficRow[],
+    traffic: trafficRows,
     events: (events.data ?? []) as ConversionRow[],
     ads: (ads.data ?? []) as AdsReportRow[],
+    channels: campaignRows as ChannelRow[],
+    landings: (landings.data ?? []) as LandingRow[],
+    campaigns: campaignRows,
   })
 }

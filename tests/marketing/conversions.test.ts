@@ -100,6 +100,36 @@ describe('conversiones · recuento conciliado', () => {
     expect(report.notes.join(' ')).toContain(FORM_NAME_PARAM)
   })
 
+  it('dos form_submit idénticos salvo form_name cuentan como dos conversiones separadas', () => {
+    // Mismo evento, misma página, mismo canal: lo único que cambia es el
+    // formulario. Antes de v2.2 las dos filas colisionaban en la clave primaria.
+    const rows: ConversionRow[] = [
+      { event_name: FORM_EVENT, event_count: 2, [FORM_NAME_PARAM]: CONTACT_FORM_ALIAS },
+      { event_name: FORM_EVENT, event_count: 2, [FORM_NAME_PARAM]: FREE_CALL_ALIAS },
+    ]
+    const report = countConversions(rows)
+
+    expect(report.contactForm).toBe(2)
+    expect(report.freeCall).toBe(2)
+    expect(report.unattributedForms).toBe(0)
+    // Cuatro envíos reales, no dos ni ocho.
+    expect(report.formRequests).toBe(4)
+    expect(report.primary).toBe(4)
+  })
+
+  it('el histórico NULL se queda en unattributedForms, no en contacto', () => {
+    const rows: ConversionRow[] = [
+      { event_name: FORM_EVENT, event_count: 4, form_name: null },
+      { event_name: FORM_EVENT, event_count: 1, form_name: '(not set)' },
+    ]
+    const report = countConversions(rows)
+
+    expect(report.contactForm).toBe(0)
+    expect(report.freeCall).toBe(0)
+    expect(report.unattributedForms).toBe(5)
+    expect(report.formRequests).toBe(5)
+  })
+
   it('mantiene el invariante: cada envío entra en un solo grupo', () => {
     const scenarios: ConversionRow[][] = [
       GA4_NOV_DIC,

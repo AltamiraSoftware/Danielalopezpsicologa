@@ -19,7 +19,13 @@ import { capabilitiesFor, type SourceSelection } from './runtime'
 import { createMarketingClient } from './supabase'
 import { ADS_SCOPE, authorizedFetch, createServiceAccountTokens, GA4_SCOPE, type FetchLike } from './google/auth'
 import { createAdsClient } from './google/ads'
-import { createGa4Client, EVENT_CONTEXT_DIMENSIONS, EVENT_FORM_NAME_DIMENSION, missingContextDimensions } from './google/ga4'
+import {
+  createGa4Client,
+  EVENT_CONTEXT_DIMENSIONS,
+  EVENT_FORM_NAME_DIMENSION,
+  missingContextDimensions,
+  RETIRED_CONTEXT_DIMENSION,
+} from './google/ga4'
 import { FORM_EVENT } from './conversions'
 import { addDays, todayIn } from './dates'
 import { NOT_SET } from './normalize'
@@ -188,9 +194,9 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
           detail:
             missingContext.length === 0
               ? `${EVENT_CONTEXT_DIMENSIONS.map((entry) => entry.dimension).join(', ')} registradas (desglose completo)`
-              : `sin registrar: ${missingContext.join(', ')} (se escribe "${NOT_SET}" hasta que se creen en GA4)`,
+              : `sin registrar: ${missingContext.join(', ')} (se escribe "${NOT_SET}" hasta que se creen en GA4). ` +
+                `${RETIRED_CONTEXT_DIMENSION} ya no se pide: no la enviaba ningún componente`,
         })
-
         // Dimensión que separa el formulario de contacto del de llamada gratuita.
         // Sin ella no se pierde nada: los envíos se escriben como no atribuidos.
         const hasFormName = metadata.dimensions.includes(EVENT_FORM_NAME_DIMENSION)

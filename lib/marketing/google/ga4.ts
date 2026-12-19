@@ -511,8 +511,31 @@ export const EVENT_BASE_DIMENSIONS = [
 export const EVENT_CONTEXT_DIMENSIONS = [
   { dimension: 'customEvent:channel', column: 'event_channel' },
   { dimension: 'customEvent:location', column: 'event_location' },
-  { dimension: 'customEvent:page_context', column: 'page_context' },
 ] as const
+
+/**
+ * Dimensión de GA4 que distingue el formulario de contacto del de llamada
+ * gratuita (`lead_form_success` / `free_call_form_success`). Es opcional: sin
+ * ella los envíos se guardan como no atribuidos y no se reasigna el histórico.
+ */
+export const EVENT_FORM_NAME_DIMENSION = 'customEvent:form_name'
+
+/**
+ * Dimensión que separa el formulario de contacto del de llamada gratuita.
+ * Va la primera en prioridad: sin ella los envíos no se pueden clasificar.
+ */
+export const EVENT_FORM_DIMENSION = {
+  dimension: EVENT_FORM_NAME_DIMENSION,
+  column: 'form_name',
+} as const
+
+/**
+ * `customEvent:page_context` se retiró del informe de eventos (v2.2): ningún
+ * componente ni tag la enviaba, así que llegaba siempre como `(not set)`. Su
+ * hueco en el límite de 9 dimensiones lo ocupa `form_name`. La columna sigue en
+ * el contrato para no romper el histórico y se escribe como `(not set)`.
+ */
+export const RETIRED_CONTEXT_DIMENSION = 'customEvent:page_context'
 
 /** Filtro común: la misma lista de eventos permitidos en cualquier informe. */
 export const EVENTS_FILTER = {
@@ -521,13 +544,6 @@ export const EVENTS_FILTER = {
     inListFilter: { values: ALLOWED_EVENTS, caseSensitive: true },
   },
 }
-
-/**
- * Dimensión de GA4 que distingue el formulario de contacto del de llamada
- * gratuita (`lead_form_success` / `free_call_form_success`). Es opcional: sin
- * ella los envíos se guardan como no atribuidos y no se reasigna el histórico.
- */
-export const EVENT_FORM_NAME_DIMENSION = 'customEvent:form_name'
 
 /** Dimensiones de contexto que el propietario aún no ha registrado en GA4. */
 export function missingContextDimensions(availableDimensions: readonly string[]): string[] {
@@ -538,10 +554,12 @@ export function missingContextDimensions(availableDimensions: readonly string[])
 
 /** Plan del informe único de eventos, ajustado a las dimensiones disponibles. */
 export function eventsPlan(availableDimensions: readonly string[]): Ga4Plan {
-  const usable = EVENT_CONTEXT_DIMENSIONS.filter((entry) => availableDimensions.includes(entry.dimension)).slice(
-    0,
-    GA4_MAX_DIMENSIONS - EVENT_BASE_DIMENSIONS.length,
-  )
+  // Orden de preferencia: `form_name` (clasifica el envío) y luego el contexto
+  // que sí se envía desde el frontend. Nunca más de las que caben en 9.
+  const candidates = [EVENT_FORM_DIMENSION, ...EVENT_CONTEXT_DIMENSIONS]
+  const usable = candidates
+    .filter((entry) => availableDimensions.includes(entry.dimension))
+    .slice(0, GA4_MAX_DIMENSIONS - EVENT_BASE_DIMENSIONS.length)
   return {
     dataset: 'ga4_events',
     dimensions: [...EVENT_BASE_DIMENSIONS, ...usable.map((entry) => entry.dimension)],
@@ -562,7 +580,10 @@ export function eventsPlan(availableDimensions: readonly string[]): Ga4Plan {
         campaign_name: dim(row.dimensions.sessionCampaignName),
         event_channel: NOT_SET,
         event_location: NOT_SET,
+        // Retirada de GA4 en v2.2; la columna se conserva por compatibilidad.
         page_context: NOT_SET,
+        // `(not set)` = envío sin atribuir: se cuenta en `unattributedForms`.
+        form_name: NOT_SET,
         event_count: toInt(row.metrics.event_count),
         total_users: toInt(row.metrics.total_users),
         key_events: toDecimal(row.metrics.key_events),
