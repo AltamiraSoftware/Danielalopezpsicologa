@@ -1,30 +1,33 @@
-# Conciliación de conversiones · GA4 ↔ GTM ↔ Supabase (1.6.14-B)
+# Conciliación de conversiones · GA4 ↔ GTM ↔ Supabase (1.6.14-B/C)
 
-Alcance: `lib/marketing/conversions.ts`, `lib/marketing/google/ga4.ts`,
-`lib/marketing/schedule.ts`, `app/api/cron/marketing-sync/route.ts`, sus pruebas y
-esta documentación. **No** toca páginas públicas, formularios, GTM, Google Ads,
-consentimiento, esquema de Supabase ni producción.
+Alcance: `lib/marketing/conversions.ts`, `lib/marketing/report.ts`,
+`lib/marketing/google/ga4.ts`, `lib/marketing/doctor.ts`, `lib/marketing/schedule.ts`,
+`app/api/cron/marketing-sync/route.ts`, los scripts `marketing:doctor`,
+`marketing:backfill` y `marketing:report`, sus pruebas y esta documentación.
+**No** toca páginas públicas, formularios, GTM, Google Ads, consentimiento ni el
+esquema de Supabase.
 
 Objetivo de negocio: **aumentar solicitudes de sesión**. Conversiones
-principales: `click_whatsapp` y **envío correcto del formulario de contacto**.
-La llamada gratuita se mide aparte.
+principales: `click_whatsapp` y el envío correcto de un formulario. La llamada
+gratuita se mide aparte.
 
 ## 1. Resumen
 
 | # | Hallazgo | Efecto |
 | --- | --- | --- |
-| 1 | `form_submit` no estaba en `ALLOWED_EVENTS` | La importación de GA4 descartaba **todos** los envíos de formulario: Supabase tenía 0 donde GA4 tenía 4 |
+| 1 | `form_submit` no estaba en `ALLOWED_EVENTS` | La importación descartaba **todos** los envíos: Supabase tenía 0 donde GA4 tenía 4 |
 | 2 | `lead_form_success` / `free_call_form_success` son nombres del **dataLayer**, no de GA4 | Se importaban como eventos «observados» y siempre venían vacíos |
-| 3 | Los «18 formularios» del informe histórico eran `click_contact_form` + `open_free_call_form` + `free_call_form_submit_attempt` | No son envíos: mezclan clics y un intento. No se pueden comparar con `form_submit` |
-| 4 | La ruta del schedule **sí** es alcanzable (es una ruta de Next) y las cabeceras CloudEvent se validan en forma, no en firma | Se añade puerta de entorno: solo `VERCEL_ENV=production` escribe |
-| 5 | Si un dataset fallaba, el schedule respondía **200** | Un fallo silencioso. Ahora responde 500 (`partial` o `failed`) |
+| 3 | Los «18 formularios» del informe histórico eran `click_contact_form` + `open_free_call_form` + `free_call_form_submit_attempt` | No son envíos: mezclan clics y un intento |
+| 4 | La ruta del schedule **sí** es alcanzable y las cabeceras CloudEvent se validan en forma, no en firma | La frontera real es la puerta de entorno (`VERCEL_ENV=production`) |
+| 5 | Si un dataset fallaba, el schedule respondía **200** | Fallo silencioso; ahora responde 500 (`partial` o `failed`) |
+| 6 | `customEvent:form_name` **no está registrada** en GA4 | Todo envío se guarda como `unattributedForms`; el histórico no se reasigna |
 
 ## 2. El contrato real, extremo a extremo
 
 | Paso | Qué ocurre | Nombre implicado |
 | --- | --- | --- |
-| Frontend | Tras HTTP 2xx del formulario, `ContactRequestForm` empuja `lead_form_success` al `dataLayer` | `lead_form_success` |
-| Frontend | Tras HTTP 2xx del formulario de llamada gratuita, `FreeCallRequestForm` empuja `free_call_form_success` | `free_call_form_success` |
+| Frontend | Tras HTTP 2xx, `ContactRequestForm` empuja `lead_form_success` al `dataLayer` | `lead_form_success` |
+| Frontend | Tras HTTP 2xx, `FreeCallRequestForm` empuja `free_call_form_success` | `free_call_form_success` |
 | GTM | Activador «Formularios — éxito» con regex `^(lead_form_success\|free_call_form_success)$` | — |
 | GTM | Etiqueta GA4 `GA4 — form_submit` envía **un solo evento** con `form_name = {{Event}}` | `form_submit` (+ `form_name`) |
 | GA4 | Registra el evento con el nombre de la etiqueta | **`form_submit`** |
@@ -43,12 +46,13 @@ un envío.
 | Evento | Qué es | ¿Conversión? |
 | --- | --- | --- |
 | `click_whatsapp` | Clic en un botón de WhatsApp | **Sí** (principal) |
-| `form_submit` | Envío correcto de formulario (contacto o llamada gratuita) | **Sí** (principal el de contacto) |
+| `form_submit` | Envío correcto de formulario (contacto o llamada gratuita) | **Sí** (principal) |
 | `click_contact_form` | Clic en un CTA interno que baja a la sección de contacto | No: es navegación |
 | `open_free_call_form` | Apertura del modal de llamada gratuita | No: es intención |
 | `free_call_form_submit_attempt` | Intento de envío (puede fallar) | No |
 | `form_submit_attempt` / `form_validation_error` / `form_submit_error` | Fricción | No (diagnóstico) |
-| `click_free_call`, `click_prices`, `click_treatment_card`… | Interacción | No |
+| `click_free_call`, `click_prices`, `click_instagram`, `click_treatment_card`… | Interacción | No |
+| `page_view` | Visita | No |
 
 ## 4. Recuento conciliado y deduplicación
 
@@ -57,44 +61,55 @@ verdad. Reglas:
 
 1. `form_submit` es el nombre observado. Los nombres del `dataLayer` son **alias**
    y solo se usan si `form_submit` no tiene filas.
-2. Si aparecen los dos (por ejemplo, si GTM deja de renombrar), los alias se
-   **ignoran** y se informan en `ignoredAliases`: sumarlos duplicaría la conversión.
+2. Si aparecen los dos, los alias se **ignoran** y se informan en
+   `ignoredAliases`: sumarlos duplicaría la conversión.
 3. Cada envío entra en **un solo grupo**, con el invariante
-   `contactForm + freeCall === formRequests` (probado para seis escenarios).
-4. `primary = whatsapp + formRequests`; nunca se suma dos veces ni se mezcla un
-   clic con un envío.
+   `contactForm + freeCall + unattributedForms === formRequests`.
+4. `primaryConversions = whatsapp + formRequests`; nunca se suma dos veces ni se
+   mezcla un clic con un envío.
+5. Un envío **sin** `form_name` no se atribuye a ningún formulario: queda en
+   `unattributedForms`. Pasarlo a `contactForm` sería inventar atribución sobre el
+   histórico.
 
-### Números del 20-nov al 17-dic (GA4)
+### Números del 20-nov al 17-dic (leídos de GA4 y de Supabase)
 
-| Conversión | GA4 | Conciliado | Nota |
+| Concepto | GA4 | Supabase | Nota |
 | --- | ---: | ---: | --- |
-| WhatsApp | 19 | 19 | conversión principal |
-| Envíos de formulario | 4 | 4 | `form_submit` |
-| → de ellos, contacto | — | 4 | sin `form_name` no se separa (ver §5) |
-| → de ellos, llamada gratuita | — | 0 | incluida en el total |
-| **Total principal** | — | **23** | 19 WhatsApp + 4 formularios |
-| `click_contact_form` | 8 | — | clic en CTA, **no** conversión |
-
-En Supabase, antes del arreglo: `form_submit` = **0 filas** (no estaba en
-`ALLOWED_EVENTS`). Después: 4 filas, conciliadas 1:1 con GA4
-(`tests/marketing/conversions-e2e.test.ts`).
+| `click_whatsapp` | 19 | 19 | conversión principal |
+| `form_submit` | 4 | 4 | conversión principal |
+| → contacto | — | 0 | sin `form_name` no se puede afirmar |
+| → llamada gratuita | — | 0 | ídem |
+| → no atribuidos | — | 4 | `unattributedForms` |
+| **Total principal** | — | **23** | 19 WhatsApp + 4 envíos |
+| `click_contact_form` | 8 | 8 | clic en CTA, **no** conversión |
+| `open_free_call_form` | 2 | 2 | apertura, **no** conversión |
+| `free_call_form_submit_attempt` | 1 | 1 | intento, **no** conversión |
+| `click_prices` | 9 | 9 | interacción, **no** conversión |
 
 ## 5. Límite conocido: contacto vs llamada gratuita
 
-GA4 recibe un único `form_submit`; el formulario se distingue solo por el
-parámetro `form_name`. Para leerlo como dimensión hace falta:
+`customEvent:form_name` **no está registrada** en la propiedad (comprobado en los
+metadatos de la Data API: 378 dimensiones, `customEvent:channel`,
+`customEvent:location` y `customEvent:page_context` sí, `customEvent:form_name`
+no). Consecuencias y decisión:
 
-- registrar en GA4 una dimensión personalizada de ámbito de evento
-  `form_name` (Admin → Definiciones personalizadas), y
-- pedirla como `customEvent:form_name` en el informe.
-
-Pero el informe ya usa **9 dimensiones** (el máximo de GA4: 6 base + 3 de
-contexto), así que habría que **quitar** una dimensión de contexto
-(`channel`, `location` o `page_context`) para meterla, o mover el cruce a un
-informe aparte. Mientras tanto, el recuento es honesto: todos los envíos van a
-«contacto» y se marcan como `unattributedForms`. **Recomendación**: medir la
-llamada gratuita aparte por otra vía (Acciones de conversión de Ads o un evento
-dedicado) antes de sacrificar una dimensión de contexto.
+1. **GA4**: el informe de eventos de `ga4_events` ya usa las 9 dimensiones máximas
+   (6 base + 3 de contexto). Meter `form_name` obliga a **quitar** una de
+   contexto (`channel`, `location` o `page_context`), todas usadas por el desglose
+   del dashboard.
+2. **Supabase**: `mkt_ga4_events` no tiene columna para el formulario y su clave
+   primaria no lo incluye. Guardarlo exige **migración de contrato** (columna +
+   PK), y en esta tarea las migraciones están prohibidas.
+3. **Decisión**: no se toca ni el informe ni el contrato. Mientras
+   `form_name` no exista, **todo envío se guarda como `unattributedForms`** y el
+   total de envíos (`formRequests`) sigue siendo correcto; solo se pierde el
+   desglose contacto/llamada.
+4. **Cuando el propietario la registre**, el siguiente paso no es automático:
+   hay que (a) elegir qué dimensión de contexto se sacrifica,
+   (b) añadir la columna y la PK en el contrato, y (c) pasar los envíos nuevos por
+   `form_name`. El clasificador (`countConversions`) ya está preparado: si las
+   filas traen `form_name`, reparte `lead_form_success → contactForm` y
+   `free_call_form_success → freeCall` sin tocar el histórico.
 
 ## 6. Los «18 formularios» del informe histórico
 
@@ -106,17 +121,15 @@ click_contact_form (10) + open_free_call_form (7) + free_call_form_submit_attemp
 
 Es un **proxy del embudo**: un clic en el CTA, una apertura de modal y un
 intento. Ninguno es un envío correcto y el clic más la apertura pueden ser la
-misma persona. La conversión de formulario real de aquel periodo es
-`form_submit`, que entonces **no se importaba** (0 filas en Supabase). Por eso el
-18 no debe usarse como referencia de conversiones: `legacyFormProxy()` lo
-recalcula y lo etiqueta como proxy.
+misma persona. La conversión real de aquel periodo es `form_submit`, que entonces
+**no se importaba**. `legacyFormProxy()` lo recalcula y lo etiqueta como proxy.
 
 ## 7. Comparación de solo lectura
 
-### 7.1 En Supabase (producción, solo lectura)
+### 7.1 En Supabase
 
 ```sql
--- Eventos de los días afectados, con el nombre tal y como lo ve GA4.
+-- Eventos del periodo, con el nombre tal y como lo ve GA4.
 select r.day, e.event_name, sum(e.event_count) as eventos
 from public.mkt_v_ga4_events e
 join public.mkt_runs r on r.id = e.run_id
@@ -141,68 +154,105 @@ where not exists (
 );
 ```
 
-El usuario de servicio solo tiene `select` sobre las vistas `mkt_v_*`; estas
-consultas no escriben nada.
+### 7.2 En GA4
 
-### 7.2 En GA4 (solo lectura)
+Informe → Eventos, del 20-nov al 17-dic, filtrado por los nombres de §3. O con la
+Data API (`runReport`), que es lo que hace el importador:
 
-Informe → Eventos, del 20-nov al 17-dic, filtrado por los nombres de §3. O con
-la Data API (`runReport`), que es lo que hace el importador:
-
-- `dimensions: [eventName]`, `metrics: [eventCount]`,
-  `dimensionFilter: eventName in (click_whatsapp, form_submit, click_contact_form, …)`.
-
-No se ha ejecutado ninguna consulta real en esta sesión: **no hay credenciales de
-Google ni de Supabase en el entorno de trabajo** (solo `.env.example`). Los
-números de GA4 son los que aportó el negocio y los de Supabase se han comparado
-por simulación.
-
-### 7.3 Simulación ejecutada
-
-`tests/marketing/conversions-e2e.test.ts` aplica el contrato real en PGlite,
-importa las filas que devolvería GA4 y compara:
-
-```
-GA4 simulado:  click_whatsapp 19 · click_contact_form 8 · form_submit 4
-Supabase:      19 · 8 · 4            → conciliado: 19 + 4 = 23, sin duplicar
+```ts
+{ dimensions: ['eventName'], metrics: ['eventCount'], from: '2026-11-20', to: '2026-12-17' }
 ```
 
-Además comprueba que reprocesar el mismo día deja **una sola versión vigente** y
-sigue dando 23.
+### 7.3 Ejecutado el 2026-12-19 (lectura real)
 
-## 8. Reprocesado selectivo — PREPARADO, NO EJECUTADO
+GA4 y Supabase dan **exactamente** lo mismo tras el reprocesado de §8: 21 filas,
+56 eventos, 8 días con datos. El detalle está en §8.3.
 
-Días afectados: **2026-11-20 → 2026-12-17** (GA4 `ga4_events`). El cron diario
-solo relee 3 días, así que este tramo no se recupera solo.
+## 8. Reprocesado selectivo — EJECUTADO
+
+Periodo: **2026-11-20 → 2026-12-17**, solo `dataset=ga4_events`, concurrencia 1.
+No se tocó ningún otro dataset, no se usó `--force`, no se borró nada.
 
 ```bash
-# 1. Simulación: lee GA4 y valida, sin escribir. Requiere credenciales en el entorno.
-npm run marketing:backfill -- \
-  --source=ga4 --from=2026-11-20 --to=2026-12-17 \
-  --dataset=ga4_events --dry-run --summary
+# 1. Simulación (leer GA4, validar, no escribir)
+npm run marketing:backfill -- --source=ga4 --from=2026-11-20 --to=2026-12-17 \
+  --dataset=ga4_events --concurrency=1 --dry-run --summary
 
-# 2. Comprobar en la salida que aparece form_submit con 4 en el total y que
-#    el desglose por event_name cuadra con GA4.
-
-# 3. Escritura real: día a día, de más antiguo a más nuevo.
-npm run marketing:backfill -- \
-  --source=ga4 --from=2026-11-20 --to=2026-12-17 \
+# 2. Escritura real
+npm run marketing:backfill -- --source=ga4 --from=2026-11-20 --to=2026-12-17 \
   --dataset=ga4_events --concurrency=1
 
-# 4. Verificación posterior (consulta de §7.1).
+# 3. Informe del periodo
+npm run marketing:report -- --from=2026-11-20 --to=2026-12-17
 ```
 
-Notas de seguridad:
+### 8.1 Simulación
 
-- Es idempotente por `(dataset, cuenta, día)`: crea una versión nueva, publica con
-  `mkt_publish` y deja la anterior como `superseded`. Repetirlo no duplica filas.
-- `--dataset=ga4_events` limita el reprocesado a los eventos: no vuelve a tocar
-  tráfico, landings, páginas ni Ads.
-- `--concurrency=1` evita picos de cuota en la Data API durante 28 días seguidos.
-- No se ejecuta aquí: sin credenciales, `--dry-run` fallaría en `CONFIG_MISSING`
-  y una ejecución real escribiría en producción, que está fuera de alcance.
+```
+28 días × 1 dataset = 28 tareas · éxito 0 · simulación 28 · errores 0 · filas 21
+ga4_events: 21 filas  event_count=56  total_users=24  key_events=30
+  click_whatsapp 19 · click_prices 9 · click_contact_form 8 · click_free_call 6
+  click_instagram 6 · form_submit 4 · open_free_call_form 2 · click_doctoralia 1
+  free_call_form_submit_attempt 1
+```
 
-## 9. Estado del schedule cuando un resumen falla
+Coincide con GA4 al evento: `click_whatsapp = 19`, `form_submit = 4`.
+
+### 8.2 Escritura real
+
+```
+28 días × 1 dataset = 28 tareas · éxito 28 · omitidos 0 · vacíos 0 · errores 0 · filas 21
+```
+
+### 8.3 Verificación posterior
+
+| Comprobación | Resultado |
+| --- | --- |
+| Versiones vigentes por día | **28 runs vigentes en 28 días**, ninguno duplicado, todos `success` |
+| Runs anteriores | **29** pasan a `is_current = false` (siguen en la tabla con su `superseded`) |
+| Vistas `mkt_v_*` | **21 filas, 21 claves distintas**: la vista no acumula importaciones |
+| `click_whatsapp` histórico | 19 (antes 19: ya estaba, se reescribió igual) |
+| `form_submit` histórico | **0 → 4** (antes no se importaba nada) |
+| `primaryConversions` | **23** = 19 + 4 |
+| Embudo fuera del total | `click_contact_form` 8 + `open_free_call_form` 2 + `attempt` 1 = 11, **no** suman |
+| Días con datos | 8 de 28 (los demás no tuvieron eventos: no es un fallo) |
+
+Antes del reprocesado la vista tenía 18 filas y 52 eventos con `form_submit = 0`;
+después, 21 filas y 56 eventos con `form_submit = 4`. Las 4 filas de formulario
+son lo único nuevo.
+
+## 9. Informe de solo lectura para el dashboard (1.6.15)
+
+`lib/marketing/report.ts` (puro, sin escritura) y `npm run marketing:report`
+(CLI de solo lectura sobre las vistas):
+
+```json
+{
+  "traffic": { "sessions": 90, "activeUsers": 74, "views": 125 },
+  "conversions": {
+    "whatsapp": 19, "contactForm": 0, "freeCall": 0,
+    "unattributedForms": 4, "formRequests": 4, "primaryConversions": 23
+  },
+  "ads": { "impressions": 24789, "clicks": 1050, "costMicros": 44880000, "costEUR": 44.88, "currency": "EUR" },
+  "derived": {
+    "whatsappRate": 0.2111, "formRate": 0.0444,
+    "primaryConversionRate": 0.2556, "costPerPrimaryConversion": 1.9513
+  }
+}
+```
+
+Reglas del informe:
+
+- Las tasas son fracciones sobre **sesiones**; sin sesiones son `null`, no 0.
+- `costPerPrimaryConversion` solo se calcula con inversión **y** conversiones
+  reales; si falta cualquiera de las dos es `null` (un 0 se leería como «gratis»).
+- Las **conversiones de Google Ads no se usan**: su seguimiento arrastra
+  conversiones históricas contaminadas. El coste se divide entre las conversiones
+  de GA4.
+- Si el rango mezcla divisas, el coste agregado se marca (`mixedCurrency`) y no se
+  calcula coste por conversión.
+
+## 10. Estado del schedule cuando un resumen falla
 
 `scheduleOutcome()` (`lib/marketing/schedule.ts`) traduce el resultado a la
 respuesta HTTP:
@@ -215,24 +265,24 @@ respuesta HTTP:
 | Excepción (config, red, cuota) | `failed` + `code` | **500** | lo que ya hubiera escrito; sin escritura si falló antes |
 | Sin datasets procesados | `failed` | **500** | nada |
 
-Antes devolvía **200** en todos los casos (el `handleSchedule` del SDK ignora lo
-que devuelve el handler), así que un fallo parcial solo se veía entrando en la
-base. Ahora Vercel marca la ejecución como fallida y se puede alertar; repetir es
-seguro por la idempotencia.
-
-## 10. Preview no puede escribir
+## 11. Preview no puede escribir
 
 `evaluateScheduleGate()` exige `VERCEL_ENV=production`. En preview, desarrollo o
 sin variable: **403** antes de crear el runtime, aunque estén cargadas todas las
-credenciales (`tests/marketing/schedule.test.ts`). El parseo CloudEvent (400)
-sigue ahí como segunda capa, pero no se usa como frontera de seguridad: valida
-forma, no firma.
+credenciales (`tests/marketing/schedule.test.ts`). El parseo CloudEvent (400) es
+una segunda capa: valida forma, no firma.
 
-## 11. Qué queda pendiente (fuera de alcance)
+## 12. Qué queda pendiente para 1.6.15
 
-1. Desplegar y comprobar que el primer `form_submit` aparece en `mkt_ga4_events`.
-2. Ejecutar el reprocesado de §8 (requiere credenciales y autorización explícita).
-3. Decidir si se registra `form_name` como dimensión de GA4 (§5) o se mide la
-   llamada gratuita por otra vía.
-4. Actualizar el informe histórico para que no use «18 formularios» como
+1. **Registrar `customEvent:form_name` en GA4** (lo hace el propietario) y, cuando
+   exista, decidir qué dimensión de contexto se sacrifica y aprobar la migración
+   del contrato (§5). Sin eso, `contactForm` y `freeCall` seguirán en 0 y todo
+   envío quedará en `unattributedForms`.
+2. **Construir el dashboard** sobre `readPeriodReport`; el servicio ya devuelve
+   tráfico, conversiones, inversión y tasas.
+3. **Medir la llamada gratuita** por otra vía mientras no haya `form_name`
+   (evento dedicado o acción de conversión), sin sacrificar dimensiones.
+4. **Actualizar el informe histórico** para que no use «18 formularios» como
    conversión (es local, fuera de Git).
+5. Vigilar el primer run del schedule en producción (`15 4 * * *` UTC) y que
+   `form_submit` siga entrando con el cron de 3 días.
