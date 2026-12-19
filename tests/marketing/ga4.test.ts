@@ -365,6 +365,18 @@ describe('GA4 eventos permitidos (plan)', () => {
     expect(values).not.toContain('session_start')
   })
 
+  it('incluye `form_submit`, que es el nombre real del envío en GA4', () => {
+    // Regresión 1.6.14-B: sin `form_submit` los envíos de formulario no se
+    // importaban y la conciliación GA4 ↔ Supabase daba cero.
+    const values = EVENTS_FILTER.filter.inListFilter.values
+    expect(values).toContain('form_submit')
+    // Los nombres del dataLayer se siguen leyendo como diagnóstico, pero la
+    // deduplicación (lib/marketing/conversions.ts) impide sumarlos dos veces.
+    expect(values).toContain('lead_form_success')
+    expect(values).toContain('free_call_form_success')
+    expect(values.filter((event) => event === 'form_submit')).toHaveLength(1)
+  })
+
   it('añade las dimensiones de contexto disponibles hasta el límite de nueve', () => {
     const plan = eventsPlan([
       'eventName',

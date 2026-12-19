@@ -33,6 +33,16 @@ export const GA4_MAX_PAGE_SIZE = 100_000
  */
 export const ALLOWED_EVENTS = [
   // Conversiones
+  //
+  // `form_submit` es el nombre REAL del evento en GA4: GTM escucha
+  // `lead_form_success` / `free_call_form_success` en el dataLayer y envía a GA4
+  // un único `form_submit` con `form_name = {{Event}}` (docs/gtm-form-submit.md).
+  // Sin esta entrada, todos los envíos de formulario se quedaban fuera de
+  // `mkt_ga4_events` y la conciliación con GA4 daba cero.
+  'form_submit',
+  // Alias del dataLayer: solo aparecen en GA4 si GTM deja de renombrarlos. Se
+  // importan como diagnóstico, pero NO se suman junto con `form_submit`
+  // (la deduplicación está en lib/marketing/conversions.ts).
   'lead_form_success',
   'free_call_form_success',
   // Intentos y errores de formulario (diagnóstico de fricción)
