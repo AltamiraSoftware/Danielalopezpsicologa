@@ -522,6 +522,13 @@ export const EVENTS_FILTER = {
   },
 }
 
+/**
+ * Dimensión de GA4 que distingue el formulario de contacto del de llamada
+ * gratuita (`lead_form_success` / `free_call_form_success`). Es opcional: sin
+ * ella los envíos se guardan como no atribuidos y no se reasigna el histórico.
+ */
+export const EVENT_FORM_NAME_DIMENSION = 'customEvent:form_name'
+
 /** Dimensiones de contexto que el propietario aún no ha registrado en GA4. */
 export function missingContextDimensions(availableDimensions: readonly string[]): string[] {
   return EVENT_CONTEXT_DIMENSIONS.filter((entry) => !availableDimensions.includes(entry.dimension)).map(

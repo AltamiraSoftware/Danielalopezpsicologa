@@ -41,8 +41,10 @@ describe('conversiones · recuento conciliado', () => {
     expect(report.whatsapp).toBe(19)
     // `click_contact_form` (8) es un clic en el CTA interno, no un envío.
     expect(report.formRequests).toBe(4)
-    expect(report.contactForm).toBe(4)
+    // Sin `form_name` no hay atribución: se quedan como no atribuidos.
+    expect(report.contactForm).toBe(0)
     expect(report.freeCall).toBe(0)
+    expect(report.unattributedForms).toBe(4)
     expect(report.primary).toBe(23)
   })
 
@@ -57,7 +59,8 @@ describe('conversiones · recuento conciliado', () => {
     const report = countConversions(rows)
 
     expect(report.formRequests).toBe(4)
-    expect(report.contactForm).toBe(4)
+    expect(report.contactForm).toBe(0)
+    expect(report.unattributedForms).toBe(4)
     expect(report.freeCall).toBe(0)
     // Antes de deduplicar serían 19 + 4 + 4 + 1 = 28.
     expect(report.primary).toBe(23)
@@ -91,7 +94,7 @@ describe('conversiones · recuento conciliado', () => {
     const report = countConversions(rows)
 
     expect(report.formRequests).toBe(4)
-    expect(report.contactForm).toBe(3)
+    expect(report.contactForm).toBe(2)
     expect(report.freeCall).toBe(1)
     expect(report.unattributedForms).toBe(1)
     expect(report.notes.join(' ')).toContain(FORM_NAME_PARAM)
@@ -108,7 +111,7 @@ describe('conversiones · recuento conciliado', () => {
     ]
     for (const rows of scenarios) {
       const report = countConversions(rows)
-      expect(report.contactForm + report.freeCall).toBe(report.formRequests)
+      expect(report.contactForm + report.freeCall + report.unattributedForms).toBe(report.formRequests)
       expect(report.primary).toBe(report.whatsapp + report.formRequests)
     }
   })
@@ -125,7 +128,8 @@ describe('conversiones · recuento conciliado', () => {
     ] as ConversionRow[]
     const report = countConversions(rows)
     expect(report.formRequests).toBe(3)
-    expect(report.contactForm).toBe(3)
+    // Un nombre que no es ninguno de los dos formularios no se adivina.
+    expect(report.contactForm).toBe(0)
     expect(report.unattributedForms).toBe(3)
   })
 })

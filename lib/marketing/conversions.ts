@@ -49,7 +49,7 @@ export const LEGACY_FORM_PROXY_EVENTS = [
   'free_call_form_submit_attempt',
 ] as const
 
-export type ConversionKey = 'whatsapp' | 'contact_form' | 'free_call'
+export type ConversionKey = 'whatsapp' | 'contact_form' | 'free_call' | 'unattributed'
 
 export type ConversionRow = {
   event_name: string
@@ -76,7 +76,7 @@ export type ConversionReport = {
   freeCall: number
   /** Todos los envíos de formulario, atribuidos o no. */
   formRequests: number
-  /** Envíos sin `form_name`: se cuentan en `contactForm` y se avisa. */
+  /** Envíos de formulario **sin** `form_name`: no se reasignan a contacto. */
   unattributedForms: number
   /** Conversiones principales del objetivo «solicitudes de sesión». */
   primary: number
@@ -105,9 +105,11 @@ export function countByEvent(rows: readonly ConversionRow[]): Map<string, number
 /**
  * Recuento conciliado de conversiones.
  *
- * Invariante garantizada (`tests/marketing/conversions.test.ts`):
- *   `contactForm + freeCall === formRequests`
- * es decir, cada envío de formulario entra exactamente en un grupo.
+ * Invariantes garantizadas (`tests/marketing/conversions.test.ts`):
+ *   `contactForm + freeCall + unattributedForms === formRequests`
+ *   `primary === whatsapp + formRequests`
+ * es decir, cada envío de formulario entra exactamente en un grupo y nunca se
+ * atribuye a un formulario que no consta en `form_name`.
  */
 export function countConversions(rows: readonly ConversionRow[]): ConversionReport {
   const byEvent = countByEvent(rows)
@@ -137,14 +139,17 @@ export function countConversions(rows: readonly ConversionRow[]): ConversionRepo
     }
     freeCall = attributedFree
     unattributedForms = Math.max(0, formTotal - attributedFree - attributedContact)
-    // Sin `form_name` no se puede saber el formulario: se cuenta como contacto
-    // (el de contacto es el que alimenta la conversión principal) y se avisa.
-    contactForm = attributedContact + unattributedForms
+    // Sin `form_name` no se puede saber qué formulario era. Se deja en
+    // `unattributedForms`: pasarlo a `contactForm` sería inventar atribución y
+    // reescribir el histórico, que es justo lo que no se debe hacer.
+    contactForm = attributedContact
     formRequests = formTotal
     if (unattributedForms > 0) {
       notes.push(
-        `${unattributedForms} envío(s) sin \`${FORM_NAME_PARAM}\`: se cuentan en el formulario de contacto; ` +
-          'la llamada gratuita no se puede separar hasta que GA4 exponga `customEvent:form_name`.',
+        `${unattributedForms} envío(s) sin \`${FORM_NAME_PARAM}\`: se mantienen en ` +
+          '`unattributedForms` (histórico de GA4 anterior a la dimensión) y no se reasignan ' +
+          'al formulario de contacto. Cuentan en `formRequests`; la llamada gratuita no se ' +
+          'puede separar hasta que GA4 exponga `customEvent:form_name`.',
       )
     }
   } else {
@@ -191,8 +196,7 @@ export function countConversions(rows: readonly ConversionRow[]): ConversionRepo
       label: 'Envío del formulario de contacto',
       kind: 'submission',
       value: contactForm,
-      source,
-      note: unattributedForms > 0 ? `incluye ${unattributedForms} envío(s) sin desglose` : undefined,
+      source: contactForm > 0 ? source : 'none',
     },
     {
       key: 'free_call',
@@ -206,6 +210,16 @@ export function countConversions(rows: readonly ConversionRow[]): ConversionRepo
           : undefined,
     },
   ]
+  if (unattributedForms > 0) {
+    buckets.push({
+      key: 'unattributed',
+      label: 'Envíos sin `form_name`',
+      kind: 'submission',
+      value: unattributedForms,
+      source: 'observed',
+      note: 'no se reasignan: el histórico de GA4 no permite saber qué formulario era',
+    })
+  }
 
   return {
     whatsapp,

@@ -19,7 +19,9 @@ import { capabilitiesFor, type SourceSelection } from './runtime'
 import { createMarketingClient } from './supabase'
 import { ADS_SCOPE, authorizedFetch, createServiceAccountTokens, GA4_SCOPE, type FetchLike } from './google/auth'
 import { createAdsClient } from './google/ads'
-import { createGa4Client, EVENT_CONTEXT_DIMENSIONS, missingContextDimensions } from './google/ga4'
+import { createGa4Client, EVENT_CONTEXT_DIMENSIONS, EVENT_FORM_NAME_DIMENSION, missingContextDimensions } from './google/ga4'
+import { FORM_EVENT } from './conversions'
+import { addDays, todayIn } from './dates'
 import { NOT_SET } from './normalize'
 import { CONTRACT_SHA256 } from './types.generated'
 
@@ -187,6 +189,39 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
             missingContext.length === 0
               ? `${EVENT_CONTEXT_DIMENSIONS.map((entry) => entry.dimension).join(', ')} registradas (desglose completo)`
               : `sin registrar: ${missingContext.join(', ')} (se escribe "${NOT_SET}" hasta que se creen en GA4)`,
+        })
+
+        // Dimensión que separa el formulario de contacto del de llamada gratuita.
+        // Sin ella no se pierde nada: los envíos se escriben como no atribuidos.
+        const hasFormName = metadata.dimensions.includes(EVENT_FORM_NAME_DIMENSION)
+        checks.push({
+          name: 'GA4 dimensión form_name',
+          ok: hasFormName ? true : null,
+          detail: hasFormName
+            ? `${EVENT_FORM_NAME_DIMENSION} registrada: los envíos nuevos se pueden separar por formulario`
+            : `${EVENT_FORM_NAME_DIMENSION} sin registrar: todos los envíos cuentan como no atribuidos hasta que se cree en GA4`,
+        })
+
+        // `form_submit` es el nombre que GTM envía a GA4. Estar en
+        // `ALLOWED_EVENTS` no basta: si el evento no llega, no hay nada que contar.
+        const to = todayIn()
+        const from = addDays(to, -29)
+        const events = await client.runReport({
+          dimensions: ['eventName'],
+          metrics: ['eventCount'],
+          from,
+          to,
+          limit: 200,
+        })
+        const formRows = events.rows.filter((row) => row.dimensions.eventName === FORM_EVENT)
+        const formCount = formRows.reduce((total, row) => total + Number(row.metrics.eventCount ?? 0), 0)
+        checks.push({
+          name: `GA4 evento ${FORM_EVENT}`,
+          ok: formRows.length > 0 ? true : null,
+          detail:
+            formRows.length > 0
+              ? `${formCount} evento(s) entre ${from} y ${to}: la etiqueta de GTM está enviando envíos`
+              : `sin datos entre ${from} y ${to}: ni envíos reales ni etiqueta activa (no es un fallo del importador)`,
         })
       } catch (error) {
         checks.push({ name: 'GA4 Data API', ok: false, detail: errorMessage(error) })

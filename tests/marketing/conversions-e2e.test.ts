@@ -126,8 +126,10 @@ describe('conciliación GA4 ↔ Supabase (simulación)', () => {
       primary: ga4.primary,
     })
     expect(supabase).toMatchObject({ whatsapp: 19, formRequests: 4, primary: 23 })
-    // El clic en el CTA (8) nunca se coló en el total de conversiones.
-    expect(supabase.contactForm).toBe(4)
+    // El clic en el CTA (8) nunca se coló en el total de conversiones, y los
+    // envíos sin `form_name` quedan como no atribuidos.
+    expect(supabase.contactForm).toBe(0)
+    expect(supabase.unattributedForms).toBe(4)
   })
 
   it('reprocesar el mismo día no duplica la conversión', async () => {

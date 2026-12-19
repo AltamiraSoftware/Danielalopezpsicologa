@@ -13,7 +13,8 @@
     "marketing:types:check": "node scripts/generate-marketing-types.mjs --check",
     "marketing:contract": "tsx scripts/verify-contract-sql.ts",
     "marketing:doctor": "tsx scripts/marketing-doctor.ts",
-    "marketing:backfill": "tsx scripts/marketing-backfill.ts"
+    "marketing:backfill": "tsx scripts/marketing-backfill.ts",
+    "marketing:report": "tsx scripts/marketing-report.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
