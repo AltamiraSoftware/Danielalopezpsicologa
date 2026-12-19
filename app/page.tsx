@@ -44,7 +44,7 @@ const cardGlass = "glass glass-hover rounded-[24px] p-6"
 const iconBox = "icon-box"
 
 function HeroSection() {
-  const heroTitle = "Psicóloga en Chamartín, Madrid, para niños, adolescentes y adultos"
+  const heroTitle = "Psicóloga en Chamartín, Madrid"
 
   return (
     <section className="section-lavanda border-b border-linea-fuerte text-marino" data-no-reveal>
