@@ -73,8 +73,8 @@ por valor.
 
 ## Sincronización diaria
 
-`app/api/cron/marketing-sync`, como **Vercel Schedule sobre una función
-privada** (sin URL pública y sin secreto que mantener):
+`app/api/cron/marketing-sync`, como **Vercel Schedule** (ruta protegida por
+entorno: solo `VERCEL_ENV=production` ejecuta; sin secreto que mantener):
 
 - **GA4:** relee 3 días cerrados (la atribución se ajusta tarde).
 - **Ads:** relee 7 días cerrados (las conversiones se atribuyen con retraso).

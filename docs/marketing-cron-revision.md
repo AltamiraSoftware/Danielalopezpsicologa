@@ -6,19 +6,21 @@ No toca páginas públicas, formularios, GTM, campañas ni SEO. No modifica
 `mkt_quality` ni `mkt_outcomes`.
 
 La sincronización diaria **dejó de ser un Cron Job** (target `path` con
-`CRON_SECRET`) y ahora es un **Schedule de Vercel sobre una función privada**.
+`CRON_SECRET`) y ahora es un **Schedule de Vercel** con el disparador
+`schedule/v1beta`, resuelto por `lib/marketing/schedule.ts`.
 
 ## 1. Qué cambia respecto al Cron Job
 
 | | Cron Job (antes) | Vercel Schedules (ahora) |
 | --- | --- | --- |
 | Declaración | `vercel.json` → `crons[]` con `path` | `vercel.json` → `schedules{}` con `function` |
-| URL | Pública (`/api/cron/marketing-sync`) | **Ninguna**: la función solo la invoca el programador |
-| Autenticación | `CRON_SECRET` (Bearer) | **Ninguna que mantener**: no hay URL a la que apuntar |
+| URL | Pública (`/api/cron/marketing-sync`) | La misma ruta sigue existiendo, pero **solo ejecuta en producción** |
+| Autenticación | `CRON_SECRET` (Bearer) | **Puerta de entorno** (`VERCEL_ENV=production`) + cabeceras CloudEvent |
 | Ejecución | Una vez al día | Igual: `15 4 * * *` |
 
-Al ser una función privada con el disparador `schedule/v1beta`, el handler va
-envuelto en `handleSchedule` de `@vercel/schedules` y **el secreto desaparece**:
+Al usar el disparador `schedule/v1beta`, el handler va resuelto en
+`lib/marketing/schedule.ts` (parseo del CloudEvent + puerta de entorno) y **el
+secreto desaparece**:
 se eliminan `CRON_SECRET`, `secretMatches`, `readProvidedSecret`,
 `evaluateCronGate`, la capacidad `cron` de `lib/marketing/env.ts` y sus entradas
 en `.env.example`/`doctor`. Ya no hay nada que rotar ni que configurar a mano.
@@ -27,14 +29,19 @@ en `.env.example`/`doctor`. Ya no hay nada que rotar ni que configurar a mano.
 
 - Un Schedule **solo se ejecuta sobre el despliegue de producción**; los
   despliegues de Preview no reciben la invocación del programador.
-- Además la función **no tiene URL pública**, así que no se puede llamar desde
-  fuera ni desde un Preview.
-- Las cabeceras de CloudEvent las valida el SDK antes de ejecutar el handler:
-  `ce-specversion` (`1.0`), `ce-type`, `ce-source`, `ce-id` y las
-  `x-vercel-schedule-*` (`id`, `name`, `namespace`, `scheduled-at`, `source`,
-  `expression`). `handleSchedule` (`@vercel/schedules` 0.1.0) responde **400**
-  si falta o no cuadra alguna, y **no** llega a crear el runtime ni a tocar
-  Supabase. Por tanto **ningún despliegue no productivo puede escribir**.
+- **La ruta sí es alcanzable por HTTP.** Es una ruta de Next: el disparador
+  `schedule/v1beta` no la oculta, y las cabeceras CloudEvent se validan en
+  *forma*, no en firma, así que cualquiera podría escribirlas a mano. La
+  protección real es la **puerta de entorno** de `lib/marketing/schedule.ts`:
+  sin `VERCEL_ENV=production` la respuesta es **403** antes de crear el runtime,
+  aunque estén cargadas todas las variables de entorno (tener credenciales no es
+  autorización). Queda cubierto por `tests/marketing/schedule.test.ts`.
+- Las cabeceras de CloudEvent las valida `parseScheduleEvent` antes de ejecutar
+  el handler: `ce-specversion` (`1.0`), `ce-type`
+  (`com.vercel.schedule.v1beta`), `ce-source`, `ce-id` y las
+  `ce-vss*` (`scheduleid`, `schedulename`, `namespace`, `scheduledat`,
+  `schedulesource`, `expression`). Si falta alguna o no cuadra, la respuesta es
+  **400** y no se crea el runtime ni se toca Supabase.
 - Ya no existe la válvula `MARKETING_CRON_ALLOW_LOCAL` (se ha retirado del
   código): la ejecución manual fuera de producción no es un caso soportado.
 - RLS del contrato (sin cambios): las tablas `mkt_*` están con RLS y

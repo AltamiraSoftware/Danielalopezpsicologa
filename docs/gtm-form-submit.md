@@ -29,3 +29,10 @@ Crea una etiqueta de tipo **Evento de Google Analytics: GA4** llamada:
 - Parámetros recomendados: `form_name` con `{{Event}}`, `page` con la variable de capa de datos `page`, y `page_path` con la variable de capa de datos `page_path`.
 
 No configures variables de capa de datos para nombre, teléfono, email, motivo de consulta ni otros datos personales o clínicos. Respeta también el consentimiento de `analytics_storage` configurado en el contenedor.
+
+## Conciliación
+
+El nombre del evento **en GA4** es `form_submit` (el de la etiqueta), no los del
+`dataLayer`: el importador filtra por ese nombre. Para el recuento de conversiones
+y la deduplicación entre nombres alternativos, ver
+[`docs/marketing-conciliacion-conversiones.md`](./marketing-conciliacion-conversiones.md).
