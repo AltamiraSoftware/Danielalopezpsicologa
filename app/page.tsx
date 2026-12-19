@@ -65,7 +65,7 @@ function HeroSection() {
               </a>
               <HashLink targetId="contacto" data-event="click_contact_form" data-location="hero" data-page="landing" data-channel="internal_cta" className="btn btn--secondary">
                 <Send className="h-4 w-4" aria-hidden="true" />
-                Solicitar primera sesión
+                Solicitar una sesión
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </HashLink>
             </div>
@@ -113,7 +113,7 @@ function ContactSection() {
         <div className="max-lg:order-last lg:sticky lg:top-28">
           <span className="eyebrow">Contacto</span>
           <h2 className="mt-5 max-w-lg font-serif text-3xl font-normal leading-[1.1] tracking-[-0.02em] text-marino text-balance sm:text-4xl">
-            ¿Buscas hora para una primera sesión?
+            ¿Buscas hora para una sesión?
           </h2>
           <p className="mt-5 max-w-lg text-base leading-relaxed text-texto-2">
             Escríbeme por WhatsApp o usa el formulario. Te responderé el mismo día para revisar horarios y acordar la cita.
@@ -153,7 +153,7 @@ function ContactSection() {
               className="btn btn--whatsapp w-full sm:w-auto"
             >
               <WhatsAppLogo className="h-[18px] w-[18px]" />
-              Pedir primera sesión
+              Solicitar una sesión
             </a>
           </div>
 
@@ -336,7 +336,7 @@ function PricingSection() {
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <a href={whatsappUrl} data-event="click_whatsapp" data-location="pricing" data-page="landing" data-channel="whatsapp" className="btn btn--whatsapp">
             <WhatsAppLogo className="h-5 w-5" />
-            Pedir primera sesión
+            Solicitar una sesión
           </a>
           <a href={doctoraliaUrl} target="_blank" rel="noopener noreferrer" data-event="click_doctoralia" data-location="pricing" data-page="landing" data-channel="doctoralia" className="btn btn--secondary">
             <DoctoraliaLogo className="h-5 w-5" />
@@ -441,7 +441,7 @@ function ObjectionsSection() {
         <div className="mt-10 text-center">
           <a href={whatsappUrl} data-event="click_whatsapp" data-location="objections" data-page="landing" data-channel="whatsapp" className="btn btn--whatsapp">
             <WhatsAppLogo className="h-5 w-5" />
-            Pedir primera sesión
+            Solicitar una sesión
           </a>
         </div>
       </div>
@@ -521,7 +521,7 @@ function FinalCTASection() {
         <div className="flex flex-col justify-center gap-4 sm:flex-row">
           <a href={whatsappUrl} data-event="click_whatsapp" data-location="final_cta" data-page="landing" data-channel="whatsapp" className="btn btn--whatsapp">
             <WhatsAppLogo className="h-6 w-6" />
-            Pedir primera sesión
+            Solicitar una sesión
           </a>
           <HashLink targetId="reserva" data-event="click_prices" data-location="final_cta" data-page="landing" data-channel="internal_cta" className="btn btn--ghost-inverse">
             Ver precios

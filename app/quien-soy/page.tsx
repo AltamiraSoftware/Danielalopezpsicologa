@@ -117,11 +117,11 @@ export default function AboutPage() {
  </section>
 
  <section className="section-cta border-t border-linea-fuerte px-4 py-[clamp(64px,6vw+32px,120px)] text-center text-crema sm:px-6 lg:px-8">
- <h2 className="mb-6 font-serif text-3xl font-normal text-white text-balance">¿Quieres pedir una primera sesión?</h2>
+ <h2 className="mb-6 font-serif text-3xl font-normal text-white text-balance">¿Quieres solicitar una sesión?</h2>
  <div className="flex flex-col justify-center gap-4 sm:flex-row">
  <a href={whatsappUrl} data-event="click_whatsapp" data-location="about_final_cta" data-page="about" data-channel="whatsapp" className="btn btn--whatsapp">
  <WhatsAppLogo className="h-5 w-5" />
- Pedir primera sesión
+ Solicitar una sesión
  </a>
  <a href="/#reserva" className="btn btn--ghost-inverse">
  Ver precios

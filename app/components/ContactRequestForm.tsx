@@ -3,6 +3,7 @@
 import { FormEvent, useRef, useState } from "react"
 import { Loader2, Send, ShieldCheck } from "lucide-react"
 import { WhatsAppLogo } from "./BrandIcons"
+import { whatsappUrl } from "../data/site"
 
 type FormStatus = "idle" | "loading" | "success" | "error"
 type DataLayerParams = Record<string, string | number | boolean | undefined>
@@ -128,7 +129,7 @@ export function ContactRequestForm({
     >
       <span className="eyebrow">Solicitud de cita</span>
       <h2 className="mt-4 max-w-md font-serif text-2xl font-normal leading-tight tracking-[-0.02em] text-marino sm:text-[1.7rem]">
-        {forFamily ? "Contacto para madres, padres y tutores" : "Consulta horarios para tu primera sesión"}
+        {forFamily ? "Contacto para madres, padres y tutores" : "Consulta horarios para una sesión"}
       </h2>
       <p className="mt-3 max-w-lg text-sm leading-relaxed text-texto-2">
         {forFamily ? "Indica tus datos de adulto, sin incluir el nombre ni información del menor. " : "Indica solo datos de contacto de una persona adulta. "}
@@ -235,7 +236,7 @@ export function ContactRequestForm({
 
         <button type="submit" disabled={status === "loading"} className="btn btn--primary w-full whitespace-normal text-center disabled:cursor-wait disabled:opacity-70">
           {status === "loading" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
-          {status === "loading" ? "Enviando..." : "Enviar solicitud de información"}
+          {status === "loading" ? "Enviando..." : "Solicitar una sesión"}
         </button>
 
         <p className="flex items-start gap-2 text-xs leading-relaxed text-texto-3">
@@ -254,7 +255,7 @@ export function ContactRequestForm({
             <div className="rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-sm font-medium text-error">
               <p>{error}</p>
               <a
-                href="https://wa.me/34614412183?text=Hola%20Daniela%2C%20he%20visto%20tu%20p%C3%A1gina%20y%20me%20gustar%C3%ADa%20pedir%20informaci%C3%B3n%20sobre%20una%20primera%20sesi%C3%B3n."
+                href={whatsappUrl}
                 data-event="click_whatsapp"
                 data-location="contact_form_error"
                 data-page={page}
@@ -262,7 +263,7 @@ export function ContactRequestForm({
                 className="btn btn--whatsapp btn--sm mt-3"
               >
                 <WhatsAppLogo className="h-4 w-4" />
-                Pedir primera sesión
+                Escribir por WhatsApp
               </a>
             </div>
           )}

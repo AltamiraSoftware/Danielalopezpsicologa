@@ -54,7 +54,7 @@ export function LocationSection({ page = "landing", whatsappHref = whatsappUrl }
               className="btn btn--whatsapp w-full sm:w-auto"
             >
               <WhatsAppLogo className="h-4 w-4" />
-              Pedir primera sesión
+              Solicitar una sesión
             </a>
           </div>
         </div>

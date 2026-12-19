@@ -5,7 +5,7 @@ export const phoneNumber = phone.replaceAll(" ", "")
 export const phoneHref = `tel:${phoneNumber}`
 
 export const whatsappMessage =
-  "Hola Daniela, he visto tu página y me gustaría pedir información sobre una primera sesión."
+  "Hola Daniela, he visto tu página y me gustaría pedir información para solicitar una sesión."
 export const whatsappUrl = `https://wa.me/${phoneNumber.slice(1)}?text=${encodeURIComponent(whatsappMessage)}`
 export const doctoraliaUrl = "https://www.doctoralia.es/daniela-lopez-melendez/psicologo/madrid"
 export const instagramUrl = "https://www.instagram.com/psico.danilopez/"

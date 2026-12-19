@@ -93,7 +93,7 @@ function HeroSection({ treatment }: { treatment: Treatment }) {
  className="btn btn--secondary"
  >
  <Send className="h-5 w-5" />
- Solicitar primera sesión
+ Solicitar una sesión
  <ArrowRight className="h-4 w-4" />
  </a>
  </div>
@@ -302,7 +302,7 @@ function ContactSection({ treatment }: { treatment: Treatment }) {
  },
  {
  icon: HeartHandshake,
- title: "Primera sesión",
+ title: "Elegir día y modalidad",
  description: "Acordamos el día, la hora y si prefieres la consulta presencial o la videollamada.",
  },
  ]
@@ -317,7 +317,7 @@ function ContactSection({ treatment }: { treatment: Treatment }) {
  Primer paso
  </p>
  <h2 className="mt-3 font-serif text-3xl font-semibold text-white">
- Cómo solicitar una primera sesión
+ Cómo solicitar una sesión
  </h2>
  <p className="mt-4 leading-relaxed text-white/82">
  Te responderé el mismo día para acordar la cita. También puedes consultar el teléfono y la agenda de Doctoralia en la <Link href="/contacto" className="underline underline-offset-4">página de contacto</Link>.
@@ -420,7 +420,7 @@ function FinalCTASection({ treatment }: { treatment: Treatment }) {
  data-channel="internal_cta"
  className="btn btn--ghost-inverse"
  >
- Solicitar primera sesión
+ Solicitar una sesión
  <ArrowRight className="h-4 w-4" />
  </a>
  </div>
@@ -452,7 +452,7 @@ function MobileStickyBar({ treatment }: { treatment: Treatment }) {
  data-channel="internal_cta"
  className="btn btn--primary flex-1"
  >
- Primera sesión
+ Solicitar sesión
  </a>
  </div>
  </div>

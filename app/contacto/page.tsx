@@ -13,8 +13,8 @@ import { address, danielaProfile, doctoraliaUrl, instagramUrl, phoneHref, whatsa
 
 export const metadata: Metadata = pageMetadata(
   "/contacto",
-  "Contacto y primera sesión | Daniela López Psicóloga",
-  "Consulta horarios para una primera sesión en Chamartín, Madrid, u online. Escríbeme por WhatsApp o usa el formulario. Te responderé el mismo día.",
+  "Contacto y solicitud de sesión | Daniela López Psicóloga",
+  "Consulta horarios para una sesión en Chamartín, Madrid, u online. Escríbeme por WhatsApp o usa el formulario. Te responderé el mismo día.",
 )
 
 export default function ContactPage() {
@@ -27,7 +27,7 @@ export default function ContactPage() {
  <div>
 
  <h1 className="mb-6 font-serif text-[2rem] font-semibold leading-tight sm:text-5xl">
- Contacto y primera sesión de psicología en Chamartín
+ Contacto para solicitar una sesión de psicología en Chamartín
  </h1>
 
  <p className="mb-6 text-lg leading-relaxed text-texto-2">
@@ -97,7 +97,7 @@ export default function ContactPage() {
  Elige día y hora en la agenda de Doctoralia
  </h2>
  <p className="text-texto-2">
- Si prefieres no escribir antes, puedes reservar directamente la primera sesión en la agenda de Daniela.
+ Si prefieres no escribir antes, puedes solicitar una sesión directamente en la agenda de Daniela.
  </p>
  </div>
  {process.env.VERCEL_ENV === "production" ? <DoctoraliaWidget page="contact" type="big_with_calendar" opinion={false} label="Reservar cita en Doctoralia" /> : <a className="btn btn--secondary" href={doctoraliaUrl}>Ver agenda en Doctoralia</a>}
