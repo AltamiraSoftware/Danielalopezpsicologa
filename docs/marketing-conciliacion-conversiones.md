@@ -95,8 +95,8 @@ no). Consecuencias y decisión:
 
 1. **GA4**: el informe de eventos de `ga4_events` ya usa las 9 dimensiones máximas
    (6 base + 3 de contexto). Meter `form_name` obliga a **quitar** una de
-   contexto (`channel`, `location` o `page_context`), todas usadas por el desglose
-   del dashboard.
+   contexto (`channel`, `location` o `page_context`); las tres se guardan y se
+   agregan en la vista, así que el desglose del dashboard dejaría de tener una.
 2. **Supabase**: `mkt_ga4_events` no tiene columna para el formulario y su clave
    primaria no lo incluye. Guardarlo exige **migración de contrato** (columna +
    PK), y en esta tarea las migraciones están prohibidas.
@@ -110,6 +110,38 @@ no). Consecuencias y decisión:
    `form_name`. El clasificador (`countConversions`) ya está preparado: si las
    filas traen `form_name`, reparte `lead_form_success → contactForm` y
    `free_call_form_success → freeCall` sin tocar el histórico.
+
+5. **`form_name` no se puede añadir al plan solo por comodidad**: como la clave
+   primaria de `mkt_ga4_events` no lo incluye, dos filas que solo difieran en el
+   formulario colisionarían al insertar y una de las dos se perdería. Pedir la
+   dimensión sin migrar el contrato **empeora** el dato: no se hace.
+
+### Qué dimensión se sacrificaría (análisis medido, no ejecutado)
+
+Medición del 2026-12-19 sobre las 21 filas vigentes del periodo (56 eventos):
+
+| Dimensión | Valores en el periodo | ¿La envía la web? |
+| --- | --- | --- |
+| `customEvent:channel` | `(not set)` 56/56 | **sí**: `AnalyticsEvents.tsx`, `ContactRequestForm.tsx`, `FreeCallRequestForm.tsx` |
+| `customEvent:location` | `(not set)` 56/56 | **sí**: los mismos tres componentes |
+| `customEvent:page_context` | `(not set)` 56/56 | **no**: ningún componente ni tag lo envía |
+
+Las tres llegan vacías al histórico porque GTM empezó a enviarlas después de los
+hechos (§ de carencia de medición del informe histórico), así que ese 100 %
+`(not set)` **no** decide por sí solo. Lo que sí decide es el origen: `channel` y
+`location` se emiten desde los formularios y los CTA, mientras que
+`page_context` no lo emite nadie.
+
+**Decisión propuesta**: sacrificar `customEvent:page_context` cuando
+`form_name` esté registrada y se apruebe la migración. Orden a seguir en 1.6.15:
+
+1. `customEvent:form_name` registrada (propietario) → comprobar en el doctor.
+2. Migración del contrato: columna `form_name text not null default ''` **antes**
+   de las columnas de contexto y dentro de la clave primaria.
+3. Cambiar `EVENT_CONTEXT_DIMENSIONS` por `EVENT_FORM_NAME_DIMENSION` + las otras
+   dos, sin pasar de 9.
+4. Reprocesar el periodo solo si se acepta que los envíos anteriores siguen
+   `unattributedForms` (la dimensión no tiene retroactividad).
 
 ## 6. Los «18 formularios» del informe histórico
 
@@ -275,9 +307,9 @@ una segunda capa: valida forma, no firma.
 ## 12. Qué queda pendiente para 1.6.15
 
 1. **Registrar `customEvent:form_name` en GA4** (lo hace el propietario) y, cuando
-   exista, decidir qué dimensión de contexto se sacrifica y aprobar la migración
-   del contrato (§5). Sin eso, `contactForm` y `freeCall` seguirán en 0 y todo
-   envío quedará en `unattributedForms`.
+   exista, aprobar la migración del contrato y sacrificar `customEvent:page_context`
+   (análisis medido en §5). Sin eso, `contactForm` y `freeCall` seguirán en 0 y
+   todo envío quedará en `unattributedForms`.
 2. **Construir el dashboard** sobre `readPeriodReport`; el servicio ya devuelve
    tráfico, conversiones, inversión y tasas.
 3. **Medir la llamada gratuita** por otra vía mientras no haya `form_name`
