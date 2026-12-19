@@ -3,10 +3,11 @@
  * Configuración de Vercel Schedules en `vercel.json`.
  *
  * La sincronización diaria dejó de ser un Cron Job (target `path` + secreto) y
- * pasó a ser un **Schedule sobre una función privada**: el disparador
- * `schedule/v1beta` hace que la función no tenga URL pública y solo la pueda
- * invocar el programador de Vercel. Estas comprobaciones evitan que una edición
- * descuidada vuelva a exponer el endpoint o rompa el identificador de build.
+ * pasó a ser un **Schedule** con el disparador `schedule/v1beta`. Ojo: la ruta
+ * de Next sigue siendo alcanzable y esas cabeceras se validan en forma, no en
+ * firma; la puerta real es `VERCEL_ENV=production` (lib/marketing/schedule.ts).
+ * Estas comprobaciones evitan que una edición descuidada vuelva a declarar un
+ * Cron Job, rompa el identificador de build o cambie la cadencia.
  */
 
 import { readFileSync } from 'node:fs'
@@ -41,7 +42,8 @@ describe('vercel.json · Vercel Schedules', () => {
     const entry = config.schedules?.[NAME]
     expect(entry).toBeDefined()
     expect(entry?.function).toBe(IDENTIFIER)
-    // Un target `path` expondría el endpoint a internet y obligaría a mantener un secreto.
+    // Un target `path` obligaría a mantener un secreto y duplicaría la vía de
+    // invocación; con `function` el disparo lo resuelve el programador.
     expect(entry?.path).toBeUndefined()
   })
 

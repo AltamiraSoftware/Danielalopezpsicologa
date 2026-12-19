@@ -2,9 +2,11 @@
  * Reglas del cron de sincronización, separadas del endpoint para poder
  * probarlas sin arrancar Next.
  *
- * Desde la migración a **Vercel Schedules** el endpoint es una función privada
- * con disparador `schedule/v1beta`: no tiene URL pública y solo el programador
- * de Vercel puede invocarla, así que aquí ya no hay secreto que comprobar.
+ * Desde la migración a **Vercel Schedules** el endpoint se invoca con el
+ * disparador `schedule/v1beta` y no hay secreto que comprobar: la puerta es el
+ * entorno (`VERCEL_ENV=production`, ver `lib/marketing/schedule.ts`), porque la
+ * ruta de Next sigue siendo alcanzable y las cabeceras CloudEvent se pueden
+ * escribir a mano.
  *
  * - Sin comprobación de hora local: el plan Hobby solo admite **una** ejecución
  *   diaria y Vercel programa siempre en UTC, así que `15 4 * * *` cae a las
