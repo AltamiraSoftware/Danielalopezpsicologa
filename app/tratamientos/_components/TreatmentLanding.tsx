@@ -320,7 +320,7 @@ function ContactSection({ treatment }: { treatment: Treatment }) {
  Cómo solicitar una sesión
  </h2>
  <p className="mt-4 leading-relaxed text-white/82">
- Te responderé el mismo día para acordar la cita. También puedes consultar el teléfono y la agenda de Doctoralia en la <Link href="/contacto" className="underline underline-offset-4">página de contacto</Link>.
+ Te responderé para acordar la cita. También puedes consultar el teléfono y la agenda de Doctoralia en la <Link href="/contacto" className="underline underline-offset-4">página de contacto</Link>.
  </p>
 
  <div className="mt-8 grid gap-4">

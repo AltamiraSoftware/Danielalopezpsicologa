@@ -116,7 +116,7 @@ function ContactSection() {
             ¿Buscas hora para una sesión?
           </h2>
           <p className="mt-5 max-w-lg text-base leading-relaxed text-texto-2">
-            Escríbeme por WhatsApp o usa el formulario. Te responderé el mismo día para revisar horarios y acordar la cita.
+            Escríbeme por WhatsApp o usa el formulario. Te responderé para revisar horarios y acordar la cita.
           </p>
 
           <HashLink targetId="llamada-gratuita" data-event="click_free_call" data-location="contact_banner" data-page="landing" data-channel="form" className="mt-6 flex max-w-lg items-center gap-3 rounded-2xl border border-lavanda-600/20 bg-white/65 p-4 shadow-[0_14px_34px_rgba(38,56,91,0.08)] transition-colors hover:bg-white">

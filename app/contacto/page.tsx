@@ -14,7 +14,7 @@ import { address, danielaProfile, doctoraliaUrl, instagramUrl, phoneHref, whatsa
 export const metadata: Metadata = pageMetadata(
   "/contacto",
   "Contacto y solicitud de sesión | Daniela López Psicóloga",
-  "Consulta horarios para una sesión en Chamartín, Madrid, u online. Escríbeme por WhatsApp o usa el formulario. Te responderé el mismo día.",
+  "Consulta horarios para una sesión en Chamartín, Madrid, u online. Escríbeme por WhatsApp o usa el formulario. Consulta disponibilidad para solicitar una sesión.",
 )
 
 export default function ContactPage() {
@@ -31,7 +31,7 @@ export default function ContactPage() {
  </h1>
 
  <p className="mb-6 text-lg leading-relaxed text-texto-2">
- Te responderé el mismo día para revisar horarios y acordar una cita en Madrid u online. Basta con tus datos de contacto.
+ Te responderé para revisar horarios y acordar una cita en Madrid u online. Basta con tus datos de contacto.
  </p>
  <a href="#formulario" data-event="click_contact_form" data-location="contact_page_top" data-page="contact" data-channel="internal_cta" className="btn btn--primary mb-4 w-full lg:hidden">Ir al formulario</a>
 

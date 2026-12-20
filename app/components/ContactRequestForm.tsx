@@ -133,7 +133,7 @@ export function ContactRequestForm({
       </h2>
       <p className="mt-3 max-w-lg text-sm leading-relaxed text-texto-2">
         {forFamily ? "Indica tus datos de adulto, sin incluir el nombre ni información del menor. " : "Indica solo datos de contacto de una persona adulta. "}
-        Te responderé el mismo día para acordar una cita. El envío no confirma una reserva. Este canal no atiende urgencias.
+        Te responderé para acordar una cita. El envío no confirma una reserva. Este canal no atiende urgencias.
       </p>
 
       <div className="mt-7 grid gap-5">

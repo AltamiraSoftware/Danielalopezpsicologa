@@ -26,7 +26,7 @@ export const faqs = [
     answer: "Actualmente la atención es privada.",
   },
   {
-    question: "¿Cómo puedo pedir una primera sesión?",
+    question: "¿Cómo puedo solicitar una sesión?",
     answer: "Puedes escribir por WhatsApp o dejar una solicitud de información desde esta página.",
   },
 ]

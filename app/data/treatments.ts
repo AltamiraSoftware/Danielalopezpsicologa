@@ -46,9 +46,9 @@ const commonFaqs = [
       "Sí. Podemos valorar si la videollamada encaja con tu situación. También atiendo en mi consulta de Chamartín.",
   },
   {
-    question: "¿Cómo puedo pedir una primera sesión?",
+    question: "¿Cómo puedo solicitar una sesión?",
     answer:
-      "Puedes escribir por WhatsApp o dejar tus datos en el formulario. Te responderé el mismo día para revisar la disponibilidad.",
+      "Puedes escribir por WhatsApp o dejar tus datos en el formulario. Te responderé para revisar la disponibilidad.",
   },
 ]
 
