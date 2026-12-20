@@ -30,3 +30,13 @@ export function openGraphMetadata({
     images: [ogImage],
   }
 }
+
+export function pageMetadata(path: string, title: string, description: string): Metadata {
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: openGraphMetadata({ path, title, description }),
+    twitter: { card: "summary_large_image", title, description, images: [ogImage.url] },
+  }
+}

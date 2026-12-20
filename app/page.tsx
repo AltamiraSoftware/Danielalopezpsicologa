@@ -2,18 +2,15 @@ import type { Metadata } from "next"
 import Image from "next/image"
 import {
   ArrowRight,
-  ArrowUpRight,
   Brain,
   CalendarClock,
   CheckCircle2,
   Heart,
   Home,
-  MapPin,
   Send,
   Sparkles,
   UserCheck,
   Users,
-  Video,
 } from "lucide-react"
 import { ContactRequestForm } from "./components/ContactRequestForm"
 import { FreeCallPricingCard } from "./components/FreeCallPricingCard"
@@ -25,33 +22,20 @@ import { HashLink } from "./components/HashLink"
 import { Header as SiteHeader } from "./components/Header"
 import { SpecialtyCards } from "./components/SpecialtyCards"
 import { SiteFooter } from "./components/SiteFooter"
-import { GoogleMapPreview } from "./components/GoogleMapPreview"
 import { LocationSection as SharedLocationSection } from "./components/LocationSection"
 import { ModalitySection } from "./components/ModalitySection"
 import { faqs } from "./data/faq"
-import { openGraphMetadata } from "./data/seo"
+import { pageMetadata } from "./data/seo"
+import { ProfessionalSchema, provider } from "./components/ProfessionalSchema"
+import { whatsappUrl, instagramUrl, doctoraliaUrl, siteUrl } from "./data/site"
 
-const whatsappMessage =
-  "Hola Daniela, he visto tu página y me gustaría pedir información sobre una primera sesión."
-const whatsappUrl = `https://wa.me/34614412183?text=${encodeURIComponent(whatsappMessage)}`
-const doctoraliaUrl = "https://www.doctoralia.es/daniela-lopez-melendez/psicologo/madrid"
-const instagramUrl = "https://www.instagram.com/psico.danilopez/"
-const linkedinUrl = "https://es.linkedin.com/in/daniela-l%C3%B3pez-mel%C3%A9ndez-ab0400316"
-const address = "C. de Marcenado, 14, Despacho 2, Chamartín, 28002 Madrid"
-const mapQuery = encodeURIComponent("C. de Marcenado, 14, Despacho 2, Chamartín, 28002 Madrid")
 const googleReviewsUrl = "https://share.google/G6F7RNyVtOPYNJKh6"
 
-export const metadata: Metadata = {
-  alternates: {
-    canonical: "/",
-  },
-  openGraph: openGraphMetadata({
-    title: "Daniela López | Psicóloga sanitaria en Madrid",
-    description:
-      "Terapia presencial en Chamartín y online para ansiedad, duelo y terapia infantojuvenil. Primera sesión desde 40 €.",
-    path: "/",
-  }),
-}
+export const metadata: Metadata = pageMetadata(
+  "/",
+  "Psicóloga en Chamartín, Madrid | Daniela López",
+  "Psicóloga general sanitaria en Chamartín, Madrid. Terapia para niños, adolescentes, adultos y parejas. Primera sesión individual por 40 € en consulta u online.",
+)
 
 const sectionWarm = "section-lavanda relative border-t border-linea-fuerte"
 const sectionSage = "section-salvia relative border-t border-linea-fuerte"
@@ -60,56 +44,44 @@ const cardGlass = "glass glass-hover rounded-[24px] p-6"
 const iconBox = "icon-box"
 
 function HeroSection() {
-  const heroBadges = ["Primera sesión desde 40 €", "Consulta presencial en Chamartín y online", "Consulta independiente"]
-  const heroTitle = "Psicóloga sanitaria en Chamartín y online para empezar terapia con calma"
+  const heroTitle = "Psicóloga en Chamartín, Madrid"
 
   return (
     <section className="section-lavanda border-b border-linea-fuerte text-marino" data-no-reveal>
-      <div className="mx-auto max-w-[1120px] px-4 pb-16 pt-14 sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
+      <div className="mx-auto max-w-[1120px] px-4 pb-16 pt-8 sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
         <div className="grid items-end gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
-          <div className="flex flex-col gap-6">
-            <p className="eyebrow hero-in text-[11px] leading-[1.4] tracking-[0.12em] sm:text-[13px] sm:leading-normal sm:tracking-[0.14em]" style={{ animationDelay: "80ms" }}>Psicóloga General Sanitaria colegiada M-41829</p>
-            <h1 className="max-w-[19ch] font-serif text-[clamp(2.25rem,1.6rem+2.6vw,3.5rem)] font-normal leading-[1.08] tracking-[-0.02em] text-marino">
-              {heroTitle.split(" ").map((word, index) => (
-                <span key={`${word}-${index}`}>
-                  <span className="hero-word" style={{ animationDelay: `${140 + index * 45}ms` }}>
-                    {word}
-                  </span>
-                  {index < heroTitle.split(" ").length - 1 ? " " : ""}
-                </span>
-              ))}
+          <div className="flex flex-col gap-5">
+            <p className="eyebrow text-[11px] leading-[1.4] tracking-[0.12em] sm:text-[13px] sm:leading-normal sm:tracking-[0.14em]">Psicóloga General Sanitaria colegiada M-41829</p>
+            <h1 className="max-w-[23ch] font-serif text-[clamp(2rem,1.4rem+2.6vw,3.5rem)] font-normal leading-[1.08] tracking-[-0.02em] text-marino text-pretty">
+              {heroTitle}
             </h1>
-            <p className="hero-in max-w-[68ch] text-[1.0625rem] leading-[1.6] text-texto-2 sm:text-[1.25rem]" style={{ animationDelay: "320ms" }}>
-              Soy Daniela López Meléndez, Psicóloga General Sanitaria colegiada M-41829. Te ayudo a ordenar lo que estás viviendo y valorar el mejor punto de partida, con una primera sesión desde 40 € en consulta presencial u online.
+            <p className="max-w-[68ch] text-[1.0625rem] leading-[1.6] text-texto-2 sm:text-[1.25rem]">
+              Soy Daniela López Meléndez. Mi especialidad es la psicología infantojuvenil. También acompaño a parejas, tanto en consulta como online.
             </p>
-            <HashLink targetId="llamada-gratuita" data-event="click_free_call" data-location="hero_banner" data-page="landing" data-channel="form" className="hero-in flex max-w-[540px] items-center gap-3 rounded-2xl border border-lavanda-600/20 bg-white/65 p-4 text-left shadow-[0_14px_34px_rgba(38,56,91,0.08)] transition-colors hover:bg-white" style={{ animationDelay: "360ms" }}>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
+              <a href={whatsappUrl} data-event="click_whatsapp" data-location="hero" data-page="landing" data-channel="whatsapp" className="btn btn--whatsapp">
+                <WhatsAppLogo className="h-4 w-4" />
+                Escribir por WhatsApp
+              </a>
+              <HashLink targetId="contacto" data-event="click_contact_form" data-location="hero" data-page="landing" data-channel="internal_cta" className="btn btn--secondary">
+                <Send className="h-4 w-4" aria-hidden="true" />
+                Solicitar una sesión
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </HashLink>
+            </div>
+            <p className="leading-relaxed text-marino">
+              Primera sesión individual <strong>40 €</strong>. Pareja o familia <strong>75 €</strong> desde la primera sesión.{" "}
+              <HashLink targetId="reserva" data-event="click_prices" data-location="hero" data-page="landing" data-channel="internal_cta" className="whitespace-nowrap font-semibold underline underline-offset-4">Ver tarifas</HashLink>
+            </p>
+            <HashLink targetId="llamada-gratuita" data-event="click_free_call" data-location="hero_banner" data-page="landing" data-channel="form" className="flex max-w-[540px] items-center gap-3 rounded-2xl border border-lavanda-600/20 bg-white/65 p-4 text-left shadow-[0_14px_34px_rgba(38,56,91,0.08)] transition-colors hover:bg-white">
               <span className={`h-11 w-11 shrink-0 ${iconBox}`}>
                 <CalendarClock className="h-5 w-5 text-marino" aria-hidden="true" />
               </span>
               <span>
                 <span className="block font-medium text-marino">¿Tienes dudas antes de empezar?</span>
-                <span className="mt-0.5 block text-sm leading-relaxed text-texto-2">Reserva una llamada de orientación gratuita de 15 minutos.</span>
+                <span className="mt-0.5 block text-sm leading-relaxed text-texto-2">Solicita una llamada de orientación gratuita de 15 minutos.</span>
               </span>
             </HashLink>
-            <div className="hero-in flex flex-col gap-3 sm:flex-row sm:gap-4" style={{ animationDelay: "400ms" }}>
-              <a href={whatsappUrl} data-event="click_whatsapp" data-location="hero" data-page="landing" data-channel="whatsapp" className="btn btn--whatsapp">
-                <WhatsAppLogo className="h-4 w-4" />
-                Pedir primera sesión
-              </a>
-              <HashLink targetId="contacto" data-event="click_contact_form" data-location="hero" data-page="landing" data-channel="internal_cta" className="btn btn--secondary">
-                <Send className="h-4 w-4" aria-hidden="true" />
-                Dejar mis datos
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </HashLink>
-            </div>
-            <ul className="hero-in flex flex-wrap items-center gap-x-4 gap-y-2 font-brand text-[13px] uppercase leading-none tracking-[0.1em] text-texto-3" style={{ animationDelay: "460ms" }}>
-              {heroBadges.map((badge, index) => (
-                <li key={badge} className="flex items-center gap-4">
-                  {index > 0 && <span className="h-1 w-1 rounded-full bg-acento" aria-hidden="true" />}
-                  <span>{badge}</span>
-                </li>
-              ))}
-            </ul>
           </div>
           <div>
             <div className="hero-mask mx-auto aspect-[4/5] max-h-[560px] w-full max-w-[440px] overflow-hidden rounded-lg bg-lavanda-100">
@@ -138,13 +110,13 @@ function ContactSection() {
     >
       <div aria-hidden="true" className="contact-glow pointer-events-none absolute inset-0" />
       <div className="relative mx-auto grid max-w-[1120px] items-start gap-10 px-4 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:px-8">
-        <div className="lg:sticky lg:top-28">
+        <div className="max-lg:order-last lg:sticky lg:top-28">
           <span className="eyebrow">Contacto</span>
           <h2 className="mt-5 max-w-lg font-serif text-3xl font-normal leading-[1.1] tracking-[-0.02em] text-marino text-balance sm:text-4xl">
-            Cuéntame qué necesitas y te contacto
+            ¿Buscas hora para una sesión?
           </h2>
           <p className="mt-5 max-w-lg text-base leading-relaxed text-texto-2">
-            Puedes escribir por WhatsApp o dejar tus datos en el formulario. Te responderé para resolver dudas, revisar disponibilidad y valorar si una primera sesión encaja contigo.
+            Escríbeme por WhatsApp o usa el formulario. Te responderé para revisar horarios y acordar la cita.
           </p>
 
           <HashLink targetId="llamada-gratuita" data-event="click_free_call" data-location="contact_banner" data-page="landing" data-channel="form" className="mt-6 flex max-w-lg items-center gap-3 rounded-2xl border border-lavanda-600/20 bg-white/65 p-4 shadow-[0_14px_34px_rgba(38,56,91,0.08)] transition-colors hover:bg-white">
@@ -153,7 +125,7 @@ function ContactSection() {
             </span>
             <span>
               <span className="block font-medium text-marino">¿Prefieres hablar antes?</span>
-              <span className="mt-0.5 block text-sm leading-relaxed text-texto-2">Reserva una llamada de orientación gratuita de 15 minutos.</span>
+              <span className="mt-0.5 block text-sm leading-relaxed text-texto-2">Solicita una llamada de orientación gratuita de 15 minutos.</span>
             </span>
           </HashLink>
 
@@ -181,7 +153,7 @@ function ContactSection() {
               className="btn btn--whatsapp w-full sm:w-auto"
             >
               <WhatsAppLogo className="h-[18px] w-[18px]" />
-              Pedir primera sesión
+              Solicitar una sesión
             </a>
           </div>
 
@@ -248,11 +220,12 @@ function ProfessionalTrustSection() {
       <div className="mx-auto grid max-w-[1120px] items-center gap-8 px-4 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
         <div>
           <h2 className="mb-5 font-serif text-2xl font-normal text-marino sm:text-3xl lg:text-4xl">
-            Un primer paso claro, cercano y sin presión
+            Cómo trabajo en consulta
           </h2>
           <p className="text-lg leading-relaxed text-texto-2">
-            Daniela trabaja desde un enfoque integrador, adaptando cada proceso a la persona y al momento en el que se encuentra. La primera sesión sirve para entender qué está pasando, resolver dudas y valorar cómo empezar.
+            En la primera sesión hablamos de qué te trae a consulta y de qué te gustaría cambiar. A partir de ahí, acordamos por dónde empezar y cómo revisar los avances.
           </p>
+          <a className="mt-4 inline-block font-semibold underline underline-offset-4" href="/quien-soy">Conoce mi formación y experiencia</a>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {points.map((point) => (
@@ -267,75 +240,7 @@ function ProfessionalTrustSection() {
   )
 }
 
-function LocationSection() {
-  return (
-    <section className={`${sectionSage} py-[clamp(64px,6vw+32px,120px)]`}>
-      <div className="mx-auto grid max-w-[1120px] items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
-        <div>
-          <h2 className="mb-6 font-serif text-2xl font-normal text-marino sm:text-3xl lg:text-4xl text-balance">
-            Consulta presencial en Chamartín y terapia online
-          </h2>
-          <p className="mb-8 text-lg leading-relaxed text-texto-2 text-pretty">
-            Puedes acudir a consulta presencial en {address}. Es una consulta independiente dentro del centro Psicotep. También puedes realizar sesiones online si necesitas más flexibilidad.
-          </p>
-          <div className={`${cardGlass} mb-6`}>
-            <div className="flex items-start gap-4">
-              <div className={`h-12 w-12 shrink-0 ${iconBox}`}>
-                <MapPin className="block h-6 w-6 text-marino" />
-              </div>
-              <div>
-                <p className="font-semibold text-marino">Dirección</p>
-                <p className="text-texto-2">C. de Marcenado, 14, Despacho 2</p>
-                <p className="text-texto-2">Chamartín, 28002 Madrid</p>
-                <p className="text-sm font-medium text-texto-3">Consulta independiente dentro del centro Psicotep</p>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <a href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noopener noreferrer" data-event="click_google_maps" data-location="location" data-page="landing" data-channel="maps" className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#B8CA82] to-[#7F9256] px-6 py-3 font-semibold text-white shadow-[0_16px_34px_rgba(127,146,86,0.24)] transition-all hover:opacity-90">
-              <MapPin className="h-5 w-5" />
-              Cómo llegar
-            </a>
-            <a href={whatsappUrl} data-event="click_whatsapp" data-location="location" data-page="landing" data-channel="whatsapp" className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-exito px-6 py-3 font-semibold text-exito transition-all hover:bg-exito/10">
-              <WhatsAppLogo className="h-5 w-5" />
-              Pedir primera sesión
-            </a>
-          </div>
-        </div>
-        <GoogleMapPreview mapQuery={mapQuery} />
-      </div>
-    </section>
-  )
-}
 
-function ModalitiesSection() {
-  const modalities = [
-    { icon: Home, title: "Terapia presencial en Madrid", description: "Sesiones en consulta presencial en Chamartín, en un entorno tranquilo y profesional." },
-    { icon: Video, title: "Terapia online", description: "Sesiones por videollamada para empezar el proceso desde donde estés." },
-    { icon: UserCheck, title: "Primera sesión de orientación", description: "Un primer encuentro para valorar tu situación, resolver dudas y decidir siguientes pasos." },
-  ]
-
-  return (
-    <section className={`${sectionWarm} py-[clamp(64px,6vw+32px,120px)]`}>
-      <div className="mx-auto max-w-[1120px] px-4 sm:px-6 lg:px-8">
-        <h2 className="mb-12 text-center font-serif text-2xl font-normal text-marino sm:text-3xl lg:text-4xl text-balance">
-          Elige la modalidad que mejor encaje contigo
-        </h2>
-        <div className="grid items-stretch gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {modalities.map((modality) => (
-            <article key={modality.title} className={`${cardGlass} flex h-full min-h-[245px] flex-col items-center p-8 text-center`} style={{ borderColor: "rgba(183, 166, 232, 0.45)" }}>
-              <div className={`mx-auto mb-6 h-14 w-14 shrink-0 ${iconBox}`}>
-                <modality.icon className="block h-7 w-7 text-marino" />
-              </div>
-              <h3 className="mb-3 text-center text-xl font-medium text-marino">{modality.title}</h3>
-              <p className="text-center leading-relaxed text-texto-2">{modality.description}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
 
 function PricingSection() {
   const prices = [
@@ -357,7 +262,7 @@ function PricingSection() {
             Precios claros desde el primer momento
           </h2>
           <p className="mt-4 text-base leading-relaxed text-texto-2">
-            Primera sesión desde 40 €. Antes de empezar, sabrás cuánto cuesta cada tipo de sesión.
+            La llamada de 15 minutos es gratuita y sirve para resolver dudas. La primera sesión de terapia individual cuesta 40 €.
           </p>
         </div>
 
@@ -431,7 +336,7 @@ function PricingSection() {
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <a href={whatsappUrl} data-event="click_whatsapp" data-location="pricing" data-page="landing" data-channel="whatsapp" className="btn btn--whatsapp">
             <WhatsAppLogo className="h-5 w-5" />
-            Pedir primera sesión
+            Solicitar una sesión
           </a>
           <a href={doctoraliaUrl} target="_blank" rel="noopener noreferrer" data-event="click_doctoralia" data-location="pricing" data-page="landing" data-channel="doctoralia" className="btn btn--secondary">
             <DoctoraliaLogo className="h-5 w-5" />
@@ -479,7 +384,7 @@ function HowToStartSection() {
     "Escribes por WhatsApp con un mensaje breve.",
     "Daniela valora contigo qué necesitas y resuelve tus dudas.",
     "Elegís modalidad presencial en Chamartín u online.",
-    "Si encaja, acordáis la primera sesión desde 40 €.",
+    "Si decides empezar, acordamos la modalidad, la tarifa y la fecha.",
   ]
 
   return (
@@ -536,7 +441,7 @@ function ObjectionsSection() {
         <div className="mt-10 text-center">
           <a href={whatsappUrl} data-event="click_whatsapp" data-location="objections" data-page="landing" data-channel="whatsapp" className="btn btn--whatsapp">
             <WhatsAppLogo className="h-5 w-5" />
-            Pedir primera sesión
+            Solicitar una sesión
           </a>
         </div>
       </div>
@@ -616,7 +521,7 @@ function FinalCTASection() {
         <div className="flex flex-col justify-center gap-4 sm:flex-row">
           <a href={whatsappUrl} data-event="click_whatsapp" data-location="final_cta" data-page="landing" data-channel="whatsapp" className="btn btn--whatsapp">
             <WhatsAppLogo className="h-6 w-6" />
-            Pedir primera sesión
+            Solicitar una sesión
           </a>
           <HashLink targetId="reserva" data-event="click_prices" data-location="final_cta" data-page="landing" data-channel="internal_cta" className="btn btn--ghost-inverse">
             Ver precios
@@ -631,7 +536,7 @@ function FinalCTASection() {
 
 function MobileStickyBar() {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-linea bg-crema/95 p-3 backdrop-blur sm:hidden">
+    <div className="mobile-actions fixed bottom-0 left-0 right-0 z-40 border-t border-linea bg-crema/95 p-3 backdrop-blur sm:hidden">
       <div className="flex gap-2">
         <a
           href={whatsappUrl}
@@ -642,7 +547,7 @@ function MobileStickyBar() {
           className="btn btn--whatsapp flex-1"
         >
           <WhatsAppLogo className="h-5 w-5" />
-          Pedir primera sesión
+          WhatsApp
         </a>
         <FreeCallTrigger
           data-event="click_free_call"
@@ -650,7 +555,7 @@ function MobileStickyBar() {
           data-page="landing"
           data-channel="form"
           className="btn btn--primary flex-1 px-3 text-sm"
-          aria-label="Reserva tu llamada gratuita"
+          aria-label="Solicita tu llamada gratuita"
         >
           Llamada gratuita
         </FreeCallTrigger>
@@ -660,38 +565,11 @@ function MobileStickyBar() {
 }
 
 function JsonLd() {
-  const person = {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    name: "Daniela López Meléndez",
-    jobTitle: "Psicóloga General Sanitaria",
-    identifier: "Colegiada M-41829",
-    telephone: "+34614412183",
-    url: "https://www.danielalopezpsicologa.es",
-    sameAs: [instagramUrl, doctoraliaUrl, linkedinUrl],
-  }
-  const business = {
-    "@context": "https://schema.org",
-    "@type": "MedicalBusiness",
-    name: "Daniela López Meléndez Psicología",
-    medicalSpecialty: "Psychology",
-    priceRange: "40€-75€",
-    telephone: "+34614412183",
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: "C. de Marcenado, 14, Despacho 2",
-      addressLocality: "Madrid",
-      postalCode: "28002",
-      addressCountry: "ES",
-    },
-    areaServed: "Madrid",
-    sameAs: [instagramUrl, doctoraliaUrl, linkedinUrl],
-  }
   const service = {
     "@context": "https://schema.org",
     "@type": "Service",
     name: "Terapia psicológica presencial en Madrid y online",
-    provider: { "@type": "Person", name: "Daniela López Meléndez" },
+    provider,
     areaServed: "Madrid",
     serviceType: ["Ansiedad", "Autoestima", "Terapia infanto-juvenil", "Duelo", "Terapia de pareja", "Trauma"],
   }
@@ -712,14 +590,15 @@ function JsonLd() {
         "@type": "ListItem",
         position: 1,
         name: "Inicio",
-        item: "https://www.danielalopezpsicologa.es/",
+        item: siteUrl + "/",
       },
     ],
   }
 
   return (
     <>
-      {[person, business, service, faqPage, breadcrumbs].map((schema, index) => (
+      <ProfessionalSchema />
+      {[service, faqPage, breadcrumbs].map((schema, index) => (
         <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
       ))}
     </>
@@ -733,15 +612,15 @@ export default function DanielaLandingPage() {
       <SiteHeader whatsappUrl={whatsappUrl} doctoraliaUrl={doctoraliaUrl} instagramUrl={instagramUrl} />
       <main className="min-h-screen pb-20 sm:pb-0">
         <HeroSection />
-        <ContactSection />
         <section className={`${sectionWarm} py-[clamp(64px,6vw+32px,120px)]`}>
           <div className="mx-auto max-w-[1120px] px-4 sm:px-6 lg:px-8">
             <h2 className="mb-12 text-center font-serif text-2xl font-normal text-marino sm:text-3xl lg:text-4xl text-balance">
-              Áreas que podemos trabajar en terapia
+              Terapia para niños, adolescentes, adultos y parejas
             </h2>
             <SpecialtyCards />
           </div>
         </section>
+        <ContactSection />
         <SharedLocationSection page="landing" whatsappHref={whatsappUrl} />
         <EmpathySection />
         <ProfessionalTrustSection />

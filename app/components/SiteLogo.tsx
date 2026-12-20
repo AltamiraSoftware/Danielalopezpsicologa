@@ -11,7 +11,7 @@ export function SiteLogo({ name = "Daniela López", onClick }: SiteLogoProps) {
       href="/"
       onClick={onClick}
       className="flex min-w-0 items-center gap-4"
-      aria-label="Daniela López, psicóloga — inicio"
+      aria-label={`${name} Psicología · Inicio`}
     >
       <BrandMark className="h-12 w-12 shrink-0 sm:h-[52px] sm:w-[52px]" />
       <span className="flex min-w-0 flex-col gap-1.5">

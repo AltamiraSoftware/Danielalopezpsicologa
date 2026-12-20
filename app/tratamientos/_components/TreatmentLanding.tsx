@@ -5,27 +5,23 @@ import {
  CalendarDays,
  CheckCircle2,
  HeartHandshake,
- Home,
  MapPin,
  MessageCircle,
- Phone,
  Send,
  Sparkles,
  Video,
 } from "lucide-react"
 import { ContactRequestForm } from "@/app/components/ContactRequestForm"
-import { CookieSettingsButton } from "@/app/components/CookieSettingsButton"
-import { DoctoraliaLogo, InstagramLogo, WhatsAppLogo } from "@/app/components/BrandIcons"
+import { SiteFooter } from "@/app/components/SiteFooter"
+import { WhatsAppLogo } from "@/app/components/BrandIcons"
 import { Header as SiteHeader } from "@/app/components/Header"
 import { LocationSection } from "@/app/components/LocationSection"
 import { ModalitySection } from "@/app/components/ModalitySection"
 import type { Treatment } from "@/app/data/treatments"
 import {
- address,
  danielaProfile,
  doctoraliaUrl,
  instagramUrl,
- mapQuery,
  whatsappUrl,
 } from "@/app/data/site"
 
@@ -46,19 +42,17 @@ const cardDeep =
 const badgeGlass =
  "rounded-full border border-linea bg-white px-3 py-2 font-brand text-sm font-medium text-marino shadow-1"
 
-function treatmentWhatsappUrl(treatment: Treatment) {
- const message = `Hola Daniela, he visto tu página de ${treatment.navLabel.toLowerCase()} y me gustaría pedir información sobre una primera sesión.`
-
- return `https://wa.me/34614412183?text=${encodeURIComponent(message)}`
-}
-
 function HeroSection({ treatment }: { treatment: Treatment }) {
- const treatmentWhatsApp = treatmentWhatsappUrl(treatment)
+ const fee = treatment.slug === "terapia-pareja"
+   ? "75 € por sesión de pareja desde la primera visita."
+   : treatment.slug === "terapia-infanto-juvenil"
+     ? "Antes de fijar la cita te confirmaré la tarifa según quién vaya a asistir."
+     : "Primera sesión individual 40 €. Después, 65 € en consulta o 60 € online."
 
  return (
- <section className={`${sectionHero} text-marino`}>
+ <section data-no-reveal className={`${sectionHero} text-marino`}>
  <div className="mx-auto max-w-[1120px] px-4 pb-14 pt-8 sm:px-6 lg:px-8 lg:pb-24 lg:pt-16">
- <div className="mb-8 flex flex-wrap items-center gap-2 text-sm font-semibold text-texto-2">
+ <div className="mb-5 flex flex-wrap items-center gap-2 text-sm font-semibold text-texto-2">
  <Link href="/" className="transition hover:text-marino">
  Inicio
  </Link>
@@ -70,7 +64,7 @@ function HeroSection({ treatment }: { treatment: Treatment }) {
  <div>
  <div className={`mb-5 inline-flex items-center gap-2 ${badgeGlass}`}>
  <CheckCircle2 className="h-4 w-4" />
- Psicóloga General Sanitaria colegiada {danielaProfile.collegiateNumber}
+ <span>Psicóloga sanitaria · <span className="whitespace-nowrap">Col. {danielaProfile.collegiateNumber}</span></span>
  </div>
  <h1 className="mb-5 max-w-3xl font-serif text-4xl font-semibold leading-[1.04] text-marino text-balance sm:text-5xl lg:text-6xl">
  {treatment.heroTitle}
@@ -78,9 +72,9 @@ function HeroSection({ treatment }: { treatment: Treatment }) {
  <p className="mb-7 max-w-2xl text-lg leading-relaxed text-texto-2 text-pretty sm:text-xl">
  {treatment.heroSubtitle}
  </p>
- <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:gap-4">
+ <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
  <a
- href={treatmentWhatsApp}
+ href={whatsappUrl}
  data-event="click_whatsapp"
  data-location="treatment_hero"
  data-page={`tratamiento_${treatment.slug}`}
@@ -88,7 +82,7 @@ function HeroSection({ treatment }: { treatment: Treatment }) {
  className="btn btn--whatsapp"
  >
  <WhatsAppLogo className="h-5 w-5" />
- Pedir primera sesión
+ Escribir por WhatsApp
  </a>
  <a
  href="#reserva"
@@ -99,10 +93,14 @@ function HeroSection({ treatment }: { treatment: Treatment }) {
  className="btn btn--secondary"
  >
  <Send className="h-5 w-5" />
- Dejar mis datos
+ Solicitar una sesión
  <ArrowRight className="h-4 w-4" />
  </a>
  </div>
+ <p className="mb-6 leading-relaxed text-marino">
+ {fee}{" "}
+ <a href="/#reserva" data-event="click_prices" data-page={`tratamiento_${treatment.slug}`} data-location="treatment_hero" data-channel="internal_cta" className="font-semibold underline underline-offset-4">Ver tarifas</a>
+ </p>
  <div className="flex flex-wrap gap-3">
  {treatment.heroBadges.map((badge) => (
  <span key={badge} className={badgeGlass}>
@@ -163,7 +161,7 @@ function IntroSection({ treatment }: { treatment: Treatment }) {
  Señales frecuentes
  </p>
  <h2 className="mb-5 font-serif text-2xl font-semibold text-marino sm:text-3xl">
- Síntomas que suelen aparecer
+ Situaciones que podemos abordar
  </h2>
  <div className="grid gap-3">
  {treatment.symptoms.map((symptom) => (
@@ -188,7 +186,7 @@ function ApproachSection({ treatment }: { treatment: Treatment }) {
  Enfoque terapéutico
  </p>
  <h2 className="font-serif text-2xl font-semibold text-white text-balance sm:text-3xl lg:text-4xl">
- Cómo trabaja Daniela este proceso
+ {treatment.slug === "terapia-infanto-juvenil" ? "Cómo trabajamos con niños y adolescentes" : "Cómo trabajaremos en consulta"}
  </h2>
  </div>
 
@@ -263,10 +261,11 @@ function ProfessionalSection({ treatment }: { treatment: Treatment }) {
  Profesional
  </p>
  <h2 className="mb-5 font-serif text-2xl font-semibold text-marino text-balance sm:text-3xl lg:text-4xl">
- Un proceso con {danielaProfile.name}
+ Tu psicóloga, {danielaProfile.name}
  </h2>
  <p className="text-lg leading-relaxed text-texto-2 text-pretty">{treatment.professionalBlurb}</p>
 
+ <Link href="/quien-soy" className="mt-4 inline-block font-semibold underline underline-offset-4">Mi formación y experiencia</Link>
  <div className="mt-8 grid gap-3 sm:grid-cols-2">
  {danielaProfile.credentials.map((credential) => (
  <div key={credential} className="flex gap-3 rounded-2xl border border-linea bg-white p-4 shadow-1">
@@ -299,12 +298,12 @@ function ContactSection({ treatment }: { treatment: Treatment }) {
  {
  icon: CalendarDays,
  title: "Orientación inicial",
- description: "Daniela revisa contigo qué necesitas y resuelve dudas antes de empezar.",
+ description: "Revisamos la disponibilidad y resolvemos tus dudas sobre cómo empezar.",
  },
  {
  icon: HeartHandshake,
- title: "Primera sesión",
- description: "Si encaja, acordáis modalidad presencial u online y el primer encuentro.",
+ title: "Elegir día y modalidad",
+ description: "Acordamos el día, la hora y si prefieres la consulta presencial o la videollamada.",
  },
  ]
 
@@ -318,10 +317,10 @@ function ContactSection({ treatment }: { treatment: Treatment }) {
  Primer paso
  </p>
  <h2 className="mt-3 font-serif text-3xl font-semibold text-white">
- Reserva o consulta una primera sesión
+ Cómo solicitar una sesión
  </h2>
  <p className="mt-4 leading-relaxed text-white/82">
- No necesitas tenerlo todo claro para escribir. Puedes contar brevemente qué ocurre y Daniela te orientará sobre si este proceso encaja contigo.
+ Te responderé para acordar la cita. También puedes consultar el teléfono y la agenda de Doctoralia en la <Link href="/contacto" className="underline underline-offset-4">página de contacto</Link>.
  </p>
 
  <div className="mt-8 grid gap-4">
@@ -391,54 +390,19 @@ function FaqSection({ treatment }: { treatment: Treatment }) {
  )
 }
 
-function LocationStrip() {
- return (
- <section className={`${sectionWarm} py-12`}>
- <div className="mx-auto grid max-w-[1120px] gap-4 px-4 sm:px-6 lg:grid-cols-3 lg:px-8">
- <div className="flex gap-3 rounded-lg border border-linea bg-white p-5 shadow-1">
- <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-lavanda-600" />
- <div>
- <p className="font-semibold text-marino">Consulta en Chamartín</p>
- <p className="mt-1 text-sm leading-relaxed text-texto-2">{address}</p>
- </div>
- </div>
- <div className="flex gap-3 rounded-lg border border-linea bg-white p-5 shadow-1">
- <Video className="mt-0.5 h-5 w-5 shrink-0 text-lavanda-600" />
- <div>
- <p className="font-semibold text-marino">Terapia online</p>
- <p className="mt-1 text-sm leading-relaxed text-texto-2">Sesiones por videollamada cuando necesitas más flexibilidad.</p>
- </div>
- </div>
- <a
- href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
- target="_blank"
- rel="noopener noreferrer"
- className="glass glass-hover flex gap-3 rounded-[20px] p-5"
- >
- <Home className="mt-0.5 h-5 w-5 shrink-0 text-salvia-600" />
- <div>
- <p className="font-semibold text-marino">Cómo llegar</p>
- <p className="mt-1 text-sm leading-relaxed text-texto-2">Abrir ubicación en Google Maps.</p>
- </div>
- </a>
- </div>
- </section>
- )
-}
-
 function FinalCTASection({ treatment }: { treatment: Treatment }) {
  return (
  <section className={`${sectionCta} py-[clamp(64px,6vw+32px,120px)]`}>
  <div className="mx-auto max-w-3xl px-4 text-center sm:px-6 lg:px-8">
  <h2 className="mb-4 font-serif text-2xl font-semibold text-white text-balance sm:text-3xl lg:text-4xl">
- Dar el primer paso no significa tenerlo todo claro
+ ¿Quieres consultar horarios?
  </h2>
  <p className="mb-8 text-lg leading-relaxed text-white/90 text-pretty">
- Puedes escribir a Daniela y contar brevemente qué está pasando. A partir de ahí valoráis cuál puede ser el siguiente paso.
+ Puedes solicitar una cita o resolver tus dudas sobre las sesiones sin compartir información clínica.
  </p>
  <div className="flex flex-col justify-center gap-4 sm:flex-row">
  <a
- href={treatmentWhatsappUrl(treatment)}
+ href={whatsappUrl}
  data-event="click_whatsapp"
  data-location="treatment_final_cta"
  data-page={`tratamiento_${treatment.slug}`}
@@ -446,13 +410,17 @@ function FinalCTASection({ treatment }: { treatment: Treatment }) {
  className="btn btn--whatsapp"
  >
  <WhatsAppLogo className="h-6 w-6" />
- Pedir primera sesión
+ Escribir por WhatsApp
  </a>
  <a
  href="#reserva"
+ data-event="click_contact_form"
+ data-location="treatment_final_cta"
+ data-page={`tratamiento_${treatment.slug}`}
+ data-channel="internal_cta"
  className="btn btn--ghost-inverse"
  >
- Dejar mis datos
+ Solicitar una sesión
  <ArrowRight className="h-4 w-4" />
  </a>
  </div>
@@ -461,56 +429,12 @@ function FinalCTASection({ treatment }: { treatment: Treatment }) {
  )
 }
 
-function Footer() {
- return (
- <footer className="border-t border-marino bg-marino py-12 text-texto-inv-2">
- <div className="mx-auto mb-10 max-w-[1120px] px-4 sm:px-6 lg:px-8"><aside className="crisis-note" role="note">Esta consulta no es un servicio de urgencias. Si hay riesgo inmediato, llama al <a href="tel:112">112</a>. Línea de atención a la conducta suicida: <a href="tel:024">024</a>.</aside></div>
- <div className="mx-auto grid max-w-[1120px] gap-8 px-4 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
- <div>
- <h2 className="mb-4 font-serif text-lg font-medium text-crema">{danielaProfile.name}</h2>
- <p>{danielaProfile.role}</p>
- <p>Colegiada {danielaProfile.collegiateNumber}</p>
- {/* TODO: nº registro sanitario */}
- </div>
- <div>
- <h2 className="mb-4 font-brand text-xs font-medium uppercase tracking-[0.12em] text-crema">Contacto</h2>
- <a href="tel:+346****2183" className="mb-3 flex items-center gap-2 transition-colors hover:text-crema">
- <Phone className="h-4 w-4" />
- {danielaProfile.phone}
- </a>
- <a href={instagramUrl} target="_blank" rel="noopener noreferrer" data-event="click_instagram" data-location="footer" data-page="treatment" data-channel="instagram" className="flex items-center gap-2 transition-colors hover:text-crema">
- <InstagramLogo className="h-4 w-4" />
- @psico.danilopez
- </a>
- </div>
- <div>
- <h2 className="mb-4 font-brand text-xs font-medium uppercase tracking-[0.12em] text-crema">Consulta</h2>
- <p>C. de Marcenado, 14, Despacho 2</p>
- <p>Chamartín, 28002 Madrid</p>
- <p className="mt-2 text-texto-inv-2/80">Consulta independiente dentro del centro Psicotep</p>
- </div>
- <div>
- <h2 className="mb-4 font-brand text-xs font-medium uppercase tracking-[0.12em] text-crema">Enlaces</h2>
- <a href={doctoraliaUrl} target="_blank" rel="noopener noreferrer" data-event="click_doctoralia" data-location="footer" data-page="treatment" data-channel="doctoralia" className="mb-2 block transition-colors hover:text-crema">Doctoralia</a>
- <Link href="/" className="mb-2 block transition-colors hover:text-crema">Inicio</Link>
- <Link href="/quien-soy" className="mb-2 block transition-colors hover:text-crema">Quién soy</Link>
- <Link href="/contacto" className="mb-2 block transition-colors hover:text-crema">Contacto</Link>
- <Link href="/politica-privacidad" className="mb-2 block transition-colors hover:text-crema">Política de privacidad</Link>
- <Link href="/politica-cookies" className="mb-2 block transition-colors hover:text-crema">Política de cookies</Link>
- <Link href="/aviso-legal" className="mb-2 block transition-colors hover:text-crema">Aviso legal</Link>
- <CookieSettingsButton className="block text-left transition-colors hover:text-crema" />
- </div>
- </div>
- </footer>
- )
-}
-
 function MobileStickyBar({ treatment }: { treatment: Treatment }) {
  return (
- <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-linea bg-crema/95 p-3 sm:hidden">
+ <div className="mobile-actions fixed bottom-0 left-0 right-0 z-40 border-t border-linea bg-crema/95 p-3 sm:hidden">
  <div className="flex gap-2">
  <a
- href={treatmentWhatsappUrl(treatment)}
+ href={whatsappUrl}
  data-event="click_whatsapp"
  data-location="treatment_sticky_mobile"
  data-page={`tratamiento_${treatment.slug}`}
@@ -518,7 +442,7 @@ function MobileStickyBar({ treatment }: { treatment: Treatment }) {
  className="btn btn--whatsapp flex-1"
  >
  <WhatsAppLogo className="h-5 w-5" />
- Pedir primera sesión
+ WhatsApp
  </a>
  <a
  href="#reserva"
@@ -528,7 +452,7 @@ function MobileStickyBar({ treatment }: { treatment: Treatment }) {
  data-channel="internal_cta"
  className="btn btn--primary flex-1"
  >
- Primera sesión
+ Solicitar sesión
  </a>
  </div>
  </div>
@@ -546,11 +470,11 @@ export function TreatmentLanding({ treatment }: { treatment: Treatment }) {
  <ApproachSection treatment={treatment} />
  <ProfessionalSection treatment={treatment} />
  <ModalitySection />
- <LocationSection page={`tratamiento_${treatment.slug}`} whatsappHref={treatmentWhatsappUrl(treatment)} />
+ <LocationSection page={`tratamiento_${treatment.slug}`} whatsappHref={whatsappUrl} />
  <FaqSection treatment={treatment} />
  <FinalCTASection treatment={treatment} />
  </main>
- <Footer />
+ <SiteFooter page="treatment" />
  <MobileStickyBar treatment={treatment} />
  </>
  )
