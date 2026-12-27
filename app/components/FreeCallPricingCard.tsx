@@ -42,12 +42,12 @@ export function FreeCallPricingCard() {
           </div>
           <div>
             <span className="eyebrow">Primera orientación</span>
-            <h3 id="free-call-pricing-title" className="mt-2 font-serif text-xl font-normal text-marino sm:text-2xl">Reserva tu llamada gratuita de 15 minutos</h3>
-            <p className="mt-3 text-sm leading-relaxed text-texto-2">Un primer espacio para resolver tus dudas y valorar si la terapia puede ayudarte.</p>
+            <h3 id="free-call-pricing-title" className="mt-2 font-serif text-xl font-normal text-marino sm:text-2xl">Solicita tu llamada gratuita de 15 minutos</h3>
+            <p className="mt-3 text-sm leading-relaxed text-texto-2">Hablaremos de horarios, tarifas y modalidad. La sesión de terapia se acuerda aparte.</p>
           </div>
         </div>
-        <button type="button" onClick={() => setIsFormOpen(true)} data-event="open_free_call_form" data-location="pricing" data-page="landing" data-channel="form" className="btn btn--primary w-full shrink-0 sm:w-auto" aria-expanded="false" aria-controls="free-call-pricing-form">
-          Reservar llamada gratuita
+        <button type="button" onClick={() => setIsFormOpen(true)} data-event="open_free_call_form" data-location="pricing" data-page="landing" data-channel="form" className="btn btn--primary w-full shrink-0 sm:w-auto" aria-expanded="false">
+          Solicitar llamada gratuita
           <ChevronDown className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>

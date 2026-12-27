@@ -93,3 +93,29 @@ describe("eventos de los formularios", () => {
     expect(events().find((entry) => entry.event === "free_call_form_success")).not.toHaveProperty("email")
   })
 })
+
+describe("privacidad en el primer contacto", () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it("solicita solo datos del adulto y evita pedir el motivo en ambos formularios", () => {
+    const { container } = render(<>
+      <ContactRequestForm page="tratamiento_terapia-infanto-juvenil" />
+      <FreeCallRequestForm />
+    </>)
+    expect(screen.getByText(/sin incluir el nombre ni información del menor/)).toBeTruthy()
+    expect(container.querySelector("textarea, [name=reason]")).toBeNull()
+  })
+
+  it("pide una dirección solo si se elige el correo como vía de respuesta", () => {
+    vi.stubGlobal("fetch", vi.fn())
+    const { container } = render(<ContactRequestForm />)
+    fillContactForm()
+    fireEvent.click(screen.getByRole("radio", { name: "Email" }))
+    fireEvent.submit(container.querySelector("form")!)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(screen.getByPlaceholderText("tu@email.com"))
+  })
+})

@@ -6,10 +6,11 @@ import { CookieConsent } from './components/CookieConsent'
 import { FloatingWhatsApp } from './components/FloatingWhatsApp'
 import { FreeCallModalProvider } from './components/FreeCallModalProvider'
 import { ScrollReveal } from './components/ScrollReveal'
+import { siteUrl } from './data/site'
 import './globals.css'
 
 const GTM_ID = 'GTM-KXRQXQ7D'
-const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.danielalopezpsicologa.es')
+const production = process.env.VERCEL_ENV === 'production'
 
 // Descripción profesional consistente con Doctoralia, LinkedIn y la web.
 const socialDescription = 'Terapia presencial en Madrid y online para adultos, niños, adolescentes y parejas. Enfoque integrador para ansiedad, autoestima y duelo. Colegiada M-41829.'
@@ -34,15 +35,11 @@ const sourceSerif = Source_Serif_4({
 })
 
 export const metadata: Metadata = {
-  metadataBase: siteUrl,
+  metadataBase: new URL(siteUrl),
+  robots: production ? undefined : { index: false, follow: false },
   applicationName: 'Daniela López Psicología',
   title: 'Daniela López Meléndez | Psicóloga General Sanitaria en Madrid',
   description: socialDescription,
-  keywords: [
-    'Daniela López Meléndez', 'psicóloga general sanitaria Madrid',
-    'psicóloga Chamartín', 'psicóloga online', 'terapia ansiedad Madrid',
-    'psicología infanto-juvenil', 'terapia autoestima', 'terapia de pareja Madrid',
-  ],
   creator: 'Daniela López Meléndez',
   publisher: 'Daniela López Psicología',
   authors: [{ name: 'Daniela López Meléndez', url: siteUrl.toString() }],
@@ -60,7 +57,7 @@ export const metadata: Metadata = {
     description: socialDescription,
     siteName: 'Daniela López Psicología',
     images: [{
-      url: 'https://www.danielalopezpsicologa.es/opengraph-image.png',
+      url: '/opengraph-image.png',
       width: 1200,
       height: 630,
       type: 'image/png',
@@ -73,7 +70,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Daniela López Meléndez | Psicóloga General Sanitaria en Madrid',
     description: socialDescription,
-    images: ['https://www.danielalopezpsicologa.es/opengraph-image.png'],
+    images: ['/opengraph-image.png'],
   },
 }
 
@@ -104,23 +101,23 @@ gtag('consent', 'default', {
   wait_for_update: 500
 });`}
         </Script>
-        <Script id="google-tag-manager" strategy="afterInteractive">
+        {production && <Script id="google-tag-manager" strategy="afterInteractive">
           {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
 })(window,document,'script','dataLayer','${GTM_ID}');`}
-        </Script>
+        </Script>}
       </head>
       <body className={`${figtree.variable} ${jost.variable} ${sourceSerif.variable} font-sans antialiased`}>
-        <noscript>
+        {production && <noscript>
           <iframe
             src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
             height="0"
             width="0"
             style={{ display: 'none', visibility: 'hidden' }}
           />
-        </noscript>
+        </noscript>}
         <AnalyticsEvents />
         <FreeCallModalProvider>
           {children}

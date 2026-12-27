@@ -16,11 +16,13 @@ export function HashLink({
   children: ReactNode
 } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "onClick" | "href">) {
   const pathname = usePathname()
-  const isHome = pathname === "/"
+  // En las especialidades #reserva identifica el formulario, no las tarifas.
+  const local = pathname === "/" || (targetId === "faq" && pathname.startsWith("/tratamientos/"))
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
-    event.preventDefault()
     onClick?.()
+    if (!local || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
 
     const element = document.getElementById(targetId)
 
@@ -29,12 +31,12 @@ export function HashLink({
       return
     }
 
-    element.scrollIntoView({ behavior: "smooth", block: "start" })
+    element.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" })
     window.history.replaceState(null, "", `#${targetId}`)
   }
 
   return (
-    <a href={isHome ? `#${targetId}` : `/#${targetId}`} onClick={handleClick} className={className} {...linkProps}>
+    <a href={local ? `#${targetId}` : `/#${targetId}`} onClick={handleClick} className={className} {...linkProps}>
       {children}
     </a>
   )

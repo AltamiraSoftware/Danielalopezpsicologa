@@ -80,7 +80,6 @@ export function FreeCallRequestForm({
           name: String(form.get("name") ?? "").trim(),
           phone: String(form.get("phone") ?? "").trim(),
           email: String(form.get("email") ?? "").trim(),
-          reason: String(form.get("reason") ?? "").trim(),
           preferredTime: String(form.get("preferredTime") ?? ""),
           privacyAccepted: form.get("privacy") === "on",
           requestType: "free_call",
@@ -104,7 +103,7 @@ export function FreeCallRequestForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className={`glass rounded-[28px] ${compact ? "p-6" : "p-6 sm:p-8"}`} noValidate aria-label="Formulario para reservar una llamada gratuita">
+    <form onSubmit={handleSubmit} className={`glass rounded-[28px] ${compact ? "p-6" : "p-6 sm:p-8"}`} noValidate aria-label="Formulario para solicitar una llamada gratuita">
       <div className="flex items-start gap-4">
         <div className="icon-box flex h-12 w-12 shrink-0 items-center justify-center">
           <Clock3 className="h-6 w-6 text-marino" aria-hidden="true" />
@@ -112,12 +111,12 @@ export function FreeCallRequestForm({
         <div>
           <span className="eyebrow">Llamada de orientación</span>
           <h2 className="mt-2 font-serif text-2xl font-normal leading-tight tracking-[-0.02em] text-marino sm:text-[1.7rem]">
-            Reserva tu llamada gratuita de 15 minutos
+            Solicita tu llamada gratuita de 15 minutos
           </h2>
         </div>
       </div>
       <p className="mt-4 max-w-2xl text-sm leading-relaxed text-texto-2">
-        Un primer espacio para contar qué necesitas, resolver dudas y valorar si la terapia puede ayudarte.
+        La llamada sirve para resolver dudas sobre horarios, tarifas y modalidad. La sesión de terapia se acuerda aparte. Usa solo datos de contacto de una persona adulta. Este canal no atiende urgencias.
       </p>
 
       <div className="mt-6 grid gap-5">
@@ -152,11 +151,6 @@ export function FreeCallRequestForm({
             ))}
           </div>
         </fieldset>
-
-        <label className="field-label">
-          ¿En qué te gustaría que te orientase? <span className="font-normal text-texto-3">(opcional)</span>
-          <textarea name="reason" rows={compact ? 3 : 4} placeholder="Puedes contarlo en pocas líneas, sin necesidad de entrar en detalles." className="field resize-none" />
-        </label>
 
         <label className="flex items-start gap-3 text-sm leading-relaxed text-texto-2">
           <input type="checkbox" name="privacy" required aria-required="true" aria-describedby={status === "error" ? statusId : undefined} className="mt-1 h-4 w-4 shrink-0 rounded border-linea accent-marino" />

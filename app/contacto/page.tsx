@@ -7,57 +7,33 @@ import { DoctoraliaLogo, InstagramLogo, WhatsAppLogo } from "../components/Brand
 import { DoctoraliaWidget } from "../components/DoctoraliaWidget"
 import { Header as SiteHeader } from "../components/Header"
 import { SiteFooter } from "../components/SiteFooter"
-import { openGraphMetadata } from "../data/seo"
+import { pageMetadata } from "../data/seo"
+import { ProfessionalSchema } from "../components/ProfessionalSchema"
+import { address, danielaProfile, doctoraliaUrl, instagramUrl, phoneHref, whatsappUrl } from "../data/site"
 
-export const metadata: Metadata = {
- title: "Contacto | Daniela López Meléndez, psicóloga sanitaria en Madrid",
- description:
- "Contacta con Daniela López Meléndez, Psicóloga General Sanitaria en Madrid. Primera sesión por WhatsApp, consulta presencial en Chamartín y terapia online.",
- alternates: {
- canonical: "/contacto",
- },
- openGraph: openGraphMetadata({
- title: "Contacto | Daniela López Meléndez, psicóloga sanitaria",
- description:
- "Escríbeme por WhatsApp o reserva la primera sesión. Consulta presencial en Chamartín (Madrid) y terapia online.",
- path: "/contacto",
- }),
-}
-
-const whatsappMessage = "Hola Daniela, he visto tu página y me gustaría pedir información sobre una primera sesión."
-const whatsappUrl = `https://wa.me/34614412183?text=${encodeURIComponent(whatsappMessage)}`
-const doctoraliaUrl = "https://www.doctoralia.es/daniela-lopez-melendez/psicologo/madrid"
-const instagramUrl = "https://www.instagram.com/psico.danilopez/"
+export const metadata: Metadata = pageMetadata(
+  "/contacto",
+  "Contacto y solicitud de sesión | Daniela López Psicóloga",
+  "Consulta horarios para una sesión en Chamartín, Madrid, u online. Escríbeme por WhatsApp o usa el formulario. Consulta disponibilidad para solicitar una sesión.",
+)
 
 export default function ContactPage() {
  return (
  <main className="min-h-screen bg-[linear-gradient(180deg,#FFFEFA_0%,#EAF1DE_100%)] text-marino">
+ <ProfessionalSchema page="contacto" />
  <SiteHeader whatsappUrl={whatsappUrl} doctoraliaUrl={doctoraliaUrl} instagramUrl={instagramUrl} />
 
- <section className="mx-auto grid max-w-[1120px] gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-20">
+ <section data-no-reveal className="mx-auto grid max-w-[1120px] grid-cols-1 gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-20">
  <div>
- <p className="mb-3 inline-flex rounded-full border border-linea bg-white px-4 py-2 text-sm font-bold shadow-1">
- Contacto
- </p>
- <h1 className="mb-6 font-serif text-4xl font-semibold leading-tight sm:text-5xl">
- Pide información sobre una primera sesión
+
+ <h1 className="mb-6 font-serif text-[2rem] font-semibold leading-tight sm:text-5xl">
+ Contacto para solicitar una sesión de psicología en Chamartín
  </h1>
 
- <figure className="mb-8 overflow-hidden rounded-lg border border-linea bg-white shadow-1">
- <Image
- src="/daniela-contacto.webp"
- alt="Daniela López Meléndez, psicóloga general sanitaria, en su consulta de Chamartín"
- width={1315}
- height={1196}
- priority
- sizes="(min-width: 1024px) 44vw, 100vw"
- className="aspect-square w-full object-cover object-center"
- />
- </figure>
-
- <p className="mb-8 text-lg leading-relaxed text-texto-2">
- Puedes escribir por WhatsApp o dejar tus datos en el formulario. Daniela te contactará para resolver dudas, revisar disponibilidad y valorar el mejor formato para empezar.
+ <p className="mb-6 text-lg leading-relaxed text-texto-2">
+ Te responderé para revisar horarios y acordar una cita en Madrid u online. Basta con tus datos de contacto.
  </p>
+ <a href="#formulario" data-event="click_contact_form" data-location="contact_page_top" data-page="contact" data-channel="internal_cta" className="btn btn--primary mb-4 w-full lg:hidden">Ir al formulario</a>
 
  <FreeCallTrigger data-event="click_free_call" data-location="contact_page_banner" data-page="contact" data-channel="form" className="mb-5 flex w-full items-center gap-4 rounded-[20px] border border-lavanda-600/20 bg-white/70 p-5 text-left shadow-1 transition-colors hover:bg-white">
  <span className="icon-box flex h-12 w-12 shrink-0 items-center justify-center">
@@ -65,24 +41,23 @@ export default function ContactPage() {
  </span>
  <span>
  <span className="block font-medium text-marino">¿Prefieres hablar antes?</span>
- <span className="mt-1 block text-sm leading-relaxed text-texto-2">Reserva una llamada de orientación gratuita de 15 minutos.</span>
+ <span className="mt-1 block text-sm leading-relaxed text-texto-2">Solicita una llamada de orientación gratuita de 15 minutos.</span>
  </span>
  </FreeCallTrigger>
 
  <div className="grid gap-4">
- <a href={whatsappUrl} data-event="click_whatsapp" data-location="contact_page_top" data-page="contact" data-channel="whatsapp" className="flex items-center gap-4 rounded-lg border border-linea bg-[#25D366] p-5 font-bold text-white shadow-1">
+ <a href={whatsappUrl} data-event="click_whatsapp" data-location="contact_page_top" data-page="contact" data-channel="whatsapp" className="flex items-center gap-4 rounded-lg border border-linea bg-whatsapp p-5 font-bold text-white shadow-1">
  <WhatsAppLogo className="h-7 w-7" />
- Pedir primera sesión
+ Escribir por WhatsApp
  </a>
- <a href="tel:+346****2183" className="flex items-center gap-4 rounded-lg border border-linea bg-white p-5 shadow-1">
+ <a href={phoneHref} className="flex items-center gap-4 rounded-lg border border-linea bg-white p-5 shadow-1">
  <Phone className="h-6 w-6 text-lavanda-600" />
- <span><span className="block font-bold">+34 614 412 183</span><span className="text-sm text-texto-2">Teléfono</span></span>
+ <span><span className="block font-bold">{danielaProfile.phone}</span><span className="text-sm text-texto-2">Teléfono</span></span>
  </a>
  <div className="flex items-center gap-4 rounded-lg border border-linea bg-white p-5 shadow-1">
  <MapPin className="h-6 w-6 text-lavanda-600" />
  <span>
- <span className="block font-bold">C. de Marcenado, 14, Despacho 2</span>
- <span className="text-sm text-texto-2">Chamartín, 28002 Madrid</span>
+ <span className="block font-bold">{address}</span>
  <span className="block text-sm font-medium text-texto-2/80">Consulta independiente dentro del centro Psicotep</span>
  </span>
  </div>
@@ -98,9 +73,20 @@ export default function ContactPage() {
  Doctoralia
  </a>
  </div>
+ <figure className="mt-8 overflow-hidden rounded-lg border border-linea bg-white shadow-1">
+ <Image
+ src="/daniela-contacto.webp"
+ alt="Daniela López Meléndez, psicóloga general sanitaria, en su consulta de Chamartín"
+ width={1315}
+ height={1196}
+ loading="lazy"
+ sizes="(min-width: 1024px) 460px, 100vw"
+ className="aspect-square w-full object-cover object-center"
+ />
+ </figure>
  </div>
 
- <ContactRequestForm page="contact" />
+ <div id="formulario" className="scroll-mt-24"><ContactRequestForm page="contact" /></div>
  </section>
 
  <section className="border-t border-linea-fuerte bg-crema/60 py-14 lg:py-20">
@@ -111,10 +97,10 @@ export default function ContactPage() {
  Elige día y hora en la agenda de Doctoralia
  </h2>
  <p className="text-texto-2">
- Si prefieres no escribir antes, puedes reservar directamente la primera sesión en la agenda de Daniela.
+ Si prefieres no escribir antes, puedes solicitar una sesión directamente en la agenda de Daniela.
  </p>
  </div>
- <DoctoraliaWidget page="contact" type="big_with_calendar" opinion={false} label="Reservar cita en Doctoralia" />
+ {process.env.VERCEL_ENV === "production" ? <DoctoraliaWidget page="contact" type="big_with_calendar" opinion={false} label="Reservar cita en Doctoralia" /> : <a className="btn btn--secondary" href={doctoraliaUrl}>Ver agenda en Doctoralia</a>}
  </div>
  </section>
  <SiteFooter page="contact" />

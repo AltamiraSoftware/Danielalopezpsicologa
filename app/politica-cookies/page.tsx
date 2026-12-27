@@ -51,7 +51,7 @@ const sections = [
       "Proveedor: Google LLC y Vercel Inc.",
       "Servicios: Google Tag Manager, Google Analytics 4 y Vercel Analytics.",
       "ID de contenedor: GTM-KXRQXQ7D.",
-      "ID de medición GA4: [PENDIENTE: ID DE MEDICIÓN GA4 SI APLICA].",
+      "ID de medición GA4: G-ZLDVM6LPB4.",
       "Finalidad: analítica web y medición de rendimiento.",
     ],
   },

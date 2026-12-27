@@ -43,16 +43,97 @@ const commonFaqs = [
   {
     question: "¿Las sesiones pueden ser online?",
     answer:
-      "Sí. Daniela ofrece sesiones presenciales en Chamartín y sesiones online, adaptando la modalidad a cada situación.",
+      "Sí. Podemos valorar si la videollamada encaja con tu situación. También atiendo en mi consulta de Chamartín.",
   },
   {
-    question: "¿Cómo puedo pedir una primera sesión?",
+    question: "¿Cómo puedo solicitar una sesión?",
     answer:
-      "Puedes escribir por WhatsApp o dejar tus datos en el formulario. Daniela te contactará para revisar disponibilidad y orientarte.",
+      "Puedes escribir por WhatsApp o dejar tus datos en el formulario. Te responderé para revisar la disponibilidad.",
   },
 ]
 
 export const treatments: Treatment[] = [
+  {
+    slug: "terapia-infanto-juvenil",
+    path: "/tratamientos/terapia-infanto-juvenil",
+    navLabel: "Terapia infanto-juvenil",
+    cardTitle: "Psicología infantil y para adolescentes",
+    cardDescription:
+      "Atención psicológica para niños, adolescentes y familias cuando aparecen cambios emocionales o de conducta.",
+    metaTitle: "Psicóloga infantil y de adolescentes en Chamartín, Madrid",
+    metaDescription: "Psicología infantil y para adolescentes en Chamartín, Madrid. Consulta con Daniela López sobre la primera visita, la participación familiar y la modalidad online.",
+    heroTitle: "Psicóloga infantil y de adolescentes en Chamartín, Madrid",
+    heroSubtitle: "¿Has notado cambios en casa o en el colegio? Puedes hablar conmigo como madre, padre o tutor para decidir juntos cómo plantear la primera consulta.",
+    heroBadges: ["Niños y adolescentes", "Orientación familiar", "Chamartín"],
+    introTitle: "Psicología infantil en Madrid",
+    introBody:
+      "A veces niños y adolescentes expresan su malestar a través de cambios de conducta, dificultades emocionales o problemas para gestionar lo que sienten. El proceso también puede incluir orientación a madres, padres o cuidadores.",
+    introPoints: [
+      "Notas cambios emocionales o de comportamiento que te preocupan.",
+      "Existen dificultades en casa, en el colegio o en sus relaciones.",
+      "Como familia, necesitáis orientación para acompañarle mejor.",
+    ],
+    symptoms: [
+      "Irritabilidad, tristeza o desregulación emocional frecuente.",
+      "Problemas de conducta o conflictos en casa.",
+      "Dificultades escolares o sociales.",
+      "Ansiedad, miedos o bloqueos en determinadas situaciones.",
+      "Cambios de sueño, apetito o motivación.",
+      "Necesidad de pautas y orientación familiar.",
+    ],
+    approach: [
+      {
+        title: "Cómo es la primera consulta",
+        description:
+          "Una madre, un padre o un tutor inicia el contacto. Acordamos quién acudirá y cómo explicar la visita según la edad.",
+      },
+      {
+        title: "Terapia para adolescentes",
+        description:
+          "Damos espacio a su propia versión de lo que ocurre. Hablamos de la confidencialidad, sus límites y qué información se compartirá con la familia.",
+      },
+      {
+        title: "Orientación a padres y familias",
+        description:
+          "Podemos revisar situaciones concretas, como la despedida antes del colegio o las discusiones al volver a casa, y pensar juntos cómo afrontarlas.",
+      },
+    ],
+    modality: {
+      presencial:
+        "Sesiones presenciales en Chamartín para trabajo terapéutico con niños, adolescentes y orientación familiar.",
+      online:
+        "La modalidad online puede valorarse según edad, motivo de consulta y situación concreta.",
+    },
+    professionalBlurb:
+      "Mi formación en psicología infantojuvenil y mi experiencia en intervención en crisis en la Fundación ANAR forman parte de mi trayectoria con niños y adolescentes.",
+    professionalHighlights: [
+      "La mirada clínica tiene en cuenta tanto al menor como a su contexto relacional y familiar.",
+      "La orientación a madres, padres o cuidadores puede formar parte del proceso cuando ayuda a sostener cambios.",
+    ],
+    faqs: [
+      {
+        question: "¿Quién viene a la primera consulta?",
+        answer: "Antes de fijar la cita, hablamos con el adulto responsable para acordar quién asistirá y cómo explicarle el encuentro al niño o adolescente. También aclaramos el precio según el tipo de sesión.",
+      },
+      {
+        question: "¿La intervención incluye a la familia?",
+        answer:
+          "Sí, cuando es necesario. En muchos casos se combinan sesiones con el menor y espacios de orientación familiar.",
+      },
+      {
+        question: "¿La terapia online sirve en adolescentes?",
+        answer:
+          "Depende del caso. Puede ser útil en algunas situaciones, pero se valora según edad, motivo de consulta y disponibilidad de un espacio privado.",
+      },
+      ...commonFaqs,
+    ],
+    relatedTreatments: [
+      { label: "Ansiedad", href: "/tratamientos/ansiedad" },
+      { label: "Autoestima", href: "/tratamientos/autoestima" },
+      { label: "Duelo", href: "/tratamientos/duelo" },
+    ],
+    serviceType: ["Psicología infantil", "Terapia adolescentes", "Orientación familiar"],
+  },
   {
     slug: "ansiedad",
     path: "/tratamientos/ansiedad",
@@ -60,12 +141,10 @@ export const treatments: Treatment[] = [
     cardTitle: "Ansiedad y regulación emocional",
     cardDescription:
       "Para preocupación constante, mente acelerada, bloqueo, ataques de ansiedad o dificultad para descansar.",
-    metaTitle: "Psicóloga para ansiedad en Madrid y online | Daniela López",
-    metaDescription:
-      "Terapia para ansiedad con Daniela López, psicóloga sanitaria en Chamartín. Sesiones presenciales en Madrid y online para preocupación, bloqueo e insomnio.",
-    heroTitle: "Psicóloga para ansiedad en Madrid y online",
-    heroSubtitle:
-      "Un espacio terapéutico para entender qué está sosteniendo la ansiedad, bajar la activación y construir recursos que puedas usar en tu día a día.",
+    metaTitle: "Psicóloga para la ansiedad en Madrid | Daniela López",
+    metaDescription: "Terapia para la ansiedad en Chamartín, Madrid, y online. Conoce cómo es la primera sesión con Daniela López y consulta horarios y tarifas.",
+    heroTitle: "Terapia para la ansiedad en Chamartín, Madrid",
+    heroSubtitle: "Cuando la preocupación se alarga hasta la noche o empiezas a evitar planes, podemos explorar juntos qué ocurre y qué te gustaría volver a hacer.",
     heroBadges: ["Presencial en Chamartín", "Terapia online", "Adultos y adolescentes"],
     introTitle: "Cuándo pedir ayuda psicológica por ansiedad",
     introBody:
@@ -87,17 +166,17 @@ export const treatments: Treatment[] = [
       {
         title: "Comprender qué activa la ansiedad",
         description:
-          "Exploramos contexto, disparadores y patrones para entender por qué la ansiedad aparece y cómo se mantiene.",
+          "En la primera sesión valoramos cuándo empezó la preocupación, qué suele ocurrir antes y cómo afecta a tu descanso, al trabajo o a tus relaciones.",
       },
       {
         title: "Trabajar regulación emocional",
         description:
-          "Buscamos bajar activación, ordenar lo que sientes y construir herramientas útiles fuera de sesión.",
+          "Elegimos una situación concreta que quieras afrontar y exploramos qué puedes hacer cuando empiezas a sentirte en alerta.",
       },
       {
         title: "Avanzar con un proceso adaptado a ti",
         description:
-          "El objetivo no es solo reducir síntomas, sino relacionarte de forma más estable con tus emociones y necesidades.",
+          "Acordamos objetivos que podamos revisar juntos, como retomar una actividad que has ido dejando de lado.",
       },
     ],
     modality: {
@@ -107,12 +186,16 @@ export const treatments: Treatment[] = [
         "Sesiones online si necesitas flexibilidad o prefieres empezar desde casa manteniendo el mismo encuadre terapéutico.",
     },
     professionalBlurb:
-      "Daniela acompaña procesos de ansiedad desde un enfoque integrador, cercano y adaptado a cada persona, tanto presencial como online.",
+      "Trabajo contigo para entender qué ocurre en los momentos de mayor preocupación. Partimos de tu experiencia y revisamos cómo encajan los cambios que proponemos en tu vida diaria.",
     professionalHighlights: [
       "No se reduce la ansiedad solo al síntoma: se revisa qué está pasando en tu historia, tus vínculos y tu día a día.",
       "El proceso combina comprensión, regulación emocional y herramientas sostenibles para recuperar sensación de control.",
     ],
     faqs: [
+      {
+        question: "¿Tengo que preparar algo antes de ir?",
+        answer: "Si te resulta útil, piensa en un momento reciente en que la preocupación cambió tus planes. En consulta podemos empezar por ahí. No hace falta enviar información personal sobre lo ocurrido.",
+      },
       {
         question: "¿Cómo sé si necesito terapia por ansiedad?",
         answer:
@@ -133,162 +216,85 @@ export const treatments: Treatment[] = [
     serviceType: ["Ansiedad", "Regulación emocional", "Terapia psicológica"],
   },
   {
-    slug: "trauma",
-    path: "/tratamientos/trauma",
-    navLabel: "Trauma",
-    cardTitle: "Trauma y estrés",
+    slug: "terapia-pareja",
+    path: "/tratamientos/terapia-pareja",
+    navLabel: "Terapia de pareja",
+    cardTitle: "Terapia de pareja",
     cardDescription:
-      "Para experiencias difíciles que siguen afectando a cómo te sientes, reaccionas o te relacionas.",
-    metaTitle: "Terapia para trauma en Madrid y online | Daniela López",
-    metaDescription:
-      "Terapia para trauma psicológico con Daniela López en Madrid y online. Acompañamiento gradual para experiencias dolorosas, hipervigilancia y bloqueo.",
-    heroTitle: "Terapia para trauma psicológico en Madrid",
-    heroSubtitle:
-      "Un proceso gradual para comprender el impacto de experiencias dolorosas, recuperar seguridad emocional y trabajar sin forzar tus tiempos.",
-    heroBadges: ["Acompañamiento gradual", "Presencial y online", "Ritmo seguro"],
-    introTitle: "Qué entendemos por trauma y cuándo puede ayudarte la terapia",
+      "Para trabajar comunicación, conflictos recurrentes, distancia emocional o dudas sobre la relación.",
+    metaTitle: "Terapia de pareja en Chamartín, Madrid | Daniela López",
+    metaDescription: "Terapia de pareja en Madrid y online para trabajar la comunicación y los conflictos. Consulta en Chamartín. Sesiones de 75 € desde la primera.",
+    heroTitle: "Terapia de pareja en Chamartín, Madrid",
+    heroSubtitle: "Si una conversación acaba siempre en la misma discusión, en consulta podéis dedicar tiempo a escuchar cómo la vive cada uno y decidir qué queréis trabajar.",
+    heroBadges: ["Comunicación", "Conflictos", "Vínculo de pareja"],
+    introTitle: "Cuándo puede ser útil la terapia de pareja",
     introBody:
-      "El trauma no depende solo de lo que ocurrió, sino de cómo esa experiencia quedó registrada en el cuerpo, las emociones y la forma de vincularte. La terapia no busca obligarte a revivir nada, sino construir primero seguridad y recursos.",
+      "La terapia de pareja no solo sirve cuando la relación está al límite. También puede ayudar cuando hay distancia emocional, conflictos repetidos, dificultades de comunicación o dudas sobre cómo seguir cuidando el vínculo.",
     introPoints: [
-      "Hay experiencias del pasado que siguen afectándote en el presente.",
-      "Sientes bloqueos emocionales, hipervigilancia o respuestas intensas que te cuesta comprender.",
-      "Algunas situaciones o relaciones activan miedo, inseguridad o desregulación emocional.",
+      "Discutís siempre por lo mismo y no encontráis salida.",
+      "La distancia emocional o el desgaste se ha instalado.",
+      "Queréis entender mejor qué está pasando en la relación.",
     ],
     symptoms: [
-      "Hipervigilancia o sensación constante de alerta.",
-      "Bloqueo, desconexión o dificultad para sentirte presente.",
-      "Reacciones intensas ante situaciones que te activan.",
-      "Recuerdos intrusivos o malestar difícil de nombrar.",
-      "Dificultad para confiar o sentir seguridad en vínculos.",
-      "Vergüenza, culpa o amenaza interna persistente.",
+      "Conflictos recurrentes que no terminan de resolverse.",
+      "Dificultad para hablar sin entrar en defensa o reproche.",
+      "Distancia, desconexión o soledad dentro de la relación.",
+      "Problemas de confianza, límites o acuerdos.",
+      "Desgaste por dinámicas repetitivas.",
+      "Dudas sobre continuidad o proyecto común.",
     ],
     approach: [
       {
-        title: "Crear seguridad antes de profundizar",
+        title: "La primera sesión de pareja",
         description:
-          "El trabajo empieza por generar sostén, estabilidad y recursos para que el proceso sea habitable.",
+          "En el primer encuentro escucho a los dos. Elegimos una situación que se repita y hablamos de lo que cada uno espera del proceso.",
       },
       {
-        title: "Entender el impacto sin forzar",
+        title: "Mejorar la comunicación",
         description:
-          "Se respeta tu ritmo y no se empuja a hablar de más si aún no hay base suficiente para sostenerlo.",
+          "Trabajamos para expresar necesidades, límites y emociones con más claridad y menos escalada.",
       },
       {
-        title: "Recuperar regulación y vínculo",
+        title: "Tomar decisiones con más conciencia",
         description:
-          "El objetivo es ampliar tu sensación de seguridad interna y de libertad en relaciones y vida cotidiana.",
+          "La terapia ayuda a cuidar el vínculo o revisar hacia dónde queréis ir desde una posición menos reactiva.",
       },
     ],
     modality: {
       presencial:
-        "Sesiones presenciales en Chamartín cuando necesitas un entorno cuidado y una presencia terapéutica estable.",
+        "Sesiones presenciales en Chamartín para trabajar la dinámica de pareja en un entorno neutral y estructurado.",
       online:
-        "Sesiones online si necesitas flexibilidad, manteniendo una mirada gradual y adaptada a tu capacidad de sostén.",
+        "Sesiones online si necesitáis mayor flexibilidad o vivís en lugares distintos, manteniendo un encuadre claro.",
     },
     professionalBlurb:
-      "Daniela trabaja trauma psicológico desde una mirada integradora, respetando tiempos, límites y necesidades de seguridad emocional.",
+      "Mi papel es dar espacio a las dos perspectivas. Podemos observar cómo empieza un desacuerdo, qué hace cada uno a continuación y en qué momento dejáis de escucharos.",
     professionalHighlights: [
-      "El foco está en construir seguridad antes de entrar en contenidos difíciles.",
-      "La intervención se adapta a lo que puedes sostener en cada momento, sin exigirte ir más rápido.",
+      "El foco está en comprender la dinámica que se repite, no en buscar culpables.",
+      "La terapia puede ayudar tanto a cuidar la relación como a tomar decisiones más conscientes.",
     ],
     faqs: [
       {
-        question: "¿Tengo que contar todo lo vivido desde la primera sesión?",
-        answer:
-          "No. La terapia no consiste en contarlo todo de golpe. Se trabaja a partir de lo que puedas sostener y de lo que sea posible abordar.",
+        question: "¿Puede escribir uno de los dos para pedir cita?",
+        answer: "Sí. Una persona puede consultar horarios sin compartir los datos de la otra. Acordamos cuándo podéis asistir los dos. La sesión de pareja cuesta 75 € desde la primera visita.",
       },
       {
-        question: "¿Puede ayudar aunque no sepa si lo que viví fue traumático?",
+        question: "¿Tiene sentido ir aunque no haya una crisis grave?",
         answer:
-          "Sí. Si algo sigue afectando a tu forma de sentirte o vincularte, puede trabajarse aunque no tengas clara la etiqueta.",
+          "Sí. La terapia de pareja también puede ser útil para prevenir desgaste o entender mejor cómo estáis funcionando.",
+      },
+      {
+        question: "¿Se puede hacer terapia de pareja online?",
+        answer:
+          "Sí. La modalidad online también permite trabajar la dinámica relacional con estructura y continuidad.",
       },
       ...commonFaqs,
     ],
     relatedTreatments: [
+      { label: "Autoestima", href: "/tratamientos/autoestima" },
       { label: "Ansiedad", href: "/tratamientos/ansiedad" },
       { label: "Duelo", href: "/tratamientos/duelo" },
-      { label: "Autoestima", href: "/tratamientos/autoestima" },
     ],
-    serviceType: ["Trauma psicológico", "Estrés", "Regulación emocional"],
-  },
-  {
-    slug: "terapia-infanto-juvenil",
-    path: "/tratamientos/terapia-infanto-juvenil",
-    navLabel: "Terapia infanto-juvenil",
-    cardTitle: "Terapia infanto-juvenil",
-    cardDescription:
-      "Atención psicológica para niños, adolescentes y familias cuando aparecen cambios emocionales o de conducta.",
-    metaTitle: "Psicóloga infantil y adolescentes en Madrid | Daniela López",
-    metaDescription:
-      "Terapia infanto-juvenil en Madrid con Daniela López. Atención psicológica para niños, adolescentes y orientación familiar en Chamartín y online.",
-    heroTitle: "Psicóloga infantil y de adolescentes en Madrid",
-    heroSubtitle:
-      "Acompañamiento psicológico para niños, adolescentes y familias, con una mirada sensible a cada etapa evolutiva y al contexto familiar.",
-    heroBadges: ["Niños y adolescentes", "Orientación familiar", "Chamartín"],
-    introTitle: "Cuándo puede ayudar la terapia infanto-juvenil",
-    introBody:
-      "A veces niños y adolescentes expresan su malestar a través de cambios de conducta, dificultades emocionales o problemas para gestionar lo que sienten. El proceso también puede incluir orientación a madres, padres o cuidadores.",
-    introPoints: [
-      "Notas cambios emocionales o de comportamiento que te preocupan.",
-      "Existen dificultades en casa, en el colegio o en sus relaciones.",
-      "Como familia, necesitáis orientación para acompañarle mejor.",
-    ],
-    symptoms: [
-      "Irritabilidad, tristeza o desregulación emocional frecuente.",
-      "Problemas de conducta o conflictos en casa.",
-      "Dificultades escolares o sociales.",
-      "Ansiedad, miedos o bloqueos en determinadas situaciones.",
-      "Cambios de sueño, apetito o motivación.",
-      "Necesidad de pautas y orientación familiar.",
-    ],
-    approach: [
-      {
-        title: "Comprender el momento evolutivo",
-        description:
-          "Se valora qué ocurre teniendo en cuenta edad, entorno, vínculos y necesidades del niño o adolescente.",
-      },
-      {
-        title: "Acompañar al menor y orientar a la familia",
-        description:
-          "El trabajo puede combinar espacio terapéutico con el menor y orientación a la familia cuando es necesario.",
-      },
-      {
-        title: "Favorecer regulación y seguridad",
-        description:
-          "Buscamos que el menor tenga más recursos emocionales y que la familia sepa mejor cómo acompañar.",
-      },
-    ],
-    modality: {
-      presencial:
-        "Sesiones presenciales en Chamartín para trabajo terapéutico con niños, adolescentes y orientación familiar.",
-      online:
-        "La modalidad online puede valorarse según edad, motivo de consulta y situación concreta.",
-    },
-    professionalBlurb:
-      "Daniela está especializada en población infanto-juvenil y adapta la intervención a cada etapa evolutiva y contexto familiar.",
-    professionalHighlights: [
-      "La mirada clínica tiene en cuenta tanto al menor como a su contexto relacional y familiar.",
-      "La orientación a madres, padres o cuidadores puede formar parte del proceso cuando ayuda a sostener cambios.",
-    ],
-    faqs: [
-      {
-        question: "¿La intervención incluye a la familia?",
-        answer:
-          "Sí, cuando es necesario. En muchos casos se combinan sesiones con el menor y espacios de orientación familiar.",
-      },
-      {
-        question: "¿La terapia online sirve en adolescentes?",
-        answer:
-          "Depende del caso. Puede ser útil en algunas situaciones, pero se valora según edad, motivo de consulta y capacidad de sostén.",
-      },
-      ...commonFaqs,
-    ],
-    relatedTreatments: [
-      { label: "Ansiedad", href: "/tratamientos/ansiedad" },
-      { label: "Autoestima", href: "/tratamientos/autoestima" },
-      { label: "Duelo", href: "/tratamientos/duelo" },
-    ],
-    serviceType: ["Psicología infantil", "Terapia adolescentes", "Orientación familiar"],
+    serviceType: ["Terapia de pareja", "Comunicación", "Vínculo"],
   },
   {
     slug: "duelo",
@@ -297,12 +303,10 @@ export const treatments: Treatment[] = [
     cardTitle: "Duelo",
     cardDescription:
       "Acompañamiento para transitar pérdidas, rupturas y cambios vitales con sostén emocional.",
-    metaTitle: "Terapia de duelo en Madrid y online | Daniela López",
-    metaDescription:
-      "Terapia de duelo con Daniela López en Madrid y online. Acompañamiento psicológico para pérdidas, rupturas y cambios vitales.",
-    heroTitle: "Terapia de duelo en Madrid y online",
-    heroSubtitle:
-      "Un espacio para transitar una pérdida, entender lo que estás viviendo y contar con apoyo profesional sin forzar tiempos ni emociones.",
+    metaTitle: "Terapia de duelo en Chamartín, Madrid | Daniela López",
+    metaDescription: "Acompañamiento psicológico tras una pérdida o un cambio vital. Sesiones con Daniela López en Chamartín, Madrid, y online. Consulta horarios y tarifas.",
+    heroTitle: "Terapia para el duelo en Chamartín, Madrid",
+    heroSubtitle: "Una pérdida puede cambiar desde tus rutinas hasta la manera de imaginar el futuro. En consulta podemos hablar de lo que más echas de menos y de lo que necesitas ahora.",
     heroBadges: ["Pérdidas y rupturas", "Presencial y online", "Acompañamiento respetuoso"],
     introTitle: "Cuándo puede ayudarte la terapia en un proceso de duelo",
     introBody:
@@ -344,12 +348,16 @@ export const treatments: Treatment[] = [
         "Sesiones online si necesitas continuidad, flexibilidad o prefieres empezar desde un entorno conocido.",
     },
     professionalBlurb:
-      "Daniela acompaña procesos de duelo con sensibilidad clínica, respeto por el tiempo emocional y atención a cada historia personal.",
+      "Te acompaño a encontrar un lugar para la pérdida en tu día a día. Tú marcas el ritmo y decides qué recuerdos o dificultades quieres traer a consulta.",
     professionalHighlights: [
       "El proceso no busca acelerar ni cerrar de forma artificial, sino acompañar lo que necesitas elaborar.",
       "Se trabaja con las emociones que aparezcan, incluso cuando sean contradictorias o difíciles de nombrar.",
     ],
     faqs: [
+      {
+        question: "¿Puedo consultar por una pérdida distinta al fallecimiento de alguien?",
+        answer: "Sí. Una separación, una mudanza o el final de una etapa también pueden suponer una pérdida importante. Podemos hablar de cómo te está afectando ese cambio.",
+      },
       {
         question: "¿Es normal sentir emociones muy cambiantes en un duelo?",
         answer:
@@ -376,12 +384,10 @@ export const treatments: Treatment[] = [
     cardTitle: "Autoestima",
     cardDescription:
       "Para revisar autoexigencia, inseguridad, dificultad para poner límites o dependencia de la aprobación externa.",
-    metaTitle: "Terapia para autoestima en Madrid y online | Daniela López",
-    metaDescription:
-      "Terapia para autoestima con Daniela López en Madrid y online. Acompañamiento para inseguridad, autoexigencia, límites y autoconcepto.",
+    metaTitle: "Terapia para la autoestima en Madrid | Daniela López",
+    metaDescription: "Trabaja la autocrítica, la comparación y los límites personales con Daniela López. Consulta de psicología en Chamartín, Madrid, y terapia online.",
     heroTitle: "Terapia para la autoestima en Madrid",
-    heroSubtitle:
-      "Un proceso para revisar la forma en la que te hablas, te valoras y te relacionas contigo, sin recetas vacías ni exigencias añadidas.",
+    heroSubtitle: "¿Te cuesta decir que no o sigues dando vueltas a un error mucho después de que haya pasado? Podemos empezar por esas situaciones cotidianas.",
     heroBadges: ["Autoconcepto", "Límites", "Presencial y online"],
     introTitle: "Qué trabajamos cuando hablamos de autoestima",
     introBody:
@@ -423,12 +429,16 @@ export const treatments: Treatment[] = [
         "Modalidad online si necesitas flexibilidad o quieres empezar desde un entorno conocido sin perder profundidad terapéutica.",
     },
     professionalBlurb:
-      "Daniela acompaña procesos de autoestima desde un enfoque respetuoso, sin fórmulas vacías y adaptado a la historia de cada persona.",
+      "Me interesa entender cómo te hablas cuando algo sale mal y cuánto pesa lo que esperan los demás. Elegimos juntos por dónde empezar a cambiar esa relación contigo.",
     professionalHighlights: [
       "La terapia permite revisar de dónde vienen la autoexigencia y la inseguridad sin convertirlo en otra obligación más.",
       "El trabajo se orienta a construir una relación interna más amable, clara y sostenible.",
     ],
     faqs: [
+      {
+        question: "¿Puedo empezar por una dificultad concreta, como poner límites?",
+        answer: "Sí. Podemos partir de una conversación en la que te costó expresar lo que querías, explorar qué te frenó y ensayar otras formas de responder.",
+      },
       {
         question: "¿La autoestima se puede trabajar aunque nunca haya hecho terapia?",
         answer:
@@ -449,83 +459,85 @@ export const treatments: Treatment[] = [
     serviceType: ["Autoestima", "Autoconcepto", "Límites"],
   },
   {
-    slug: "terapia-pareja",
-    path: "/tratamientos/terapia-pareja",
-    navLabel: "Terapia de pareja",
-    cardTitle: "Terapia de pareja",
+    slug: "trauma",
+    path: "/tratamientos/trauma",
+    navLabel: "Trauma",
+    cardTitle: "Trauma y estrés",
     cardDescription:
-      "Para trabajar comunicación, conflictos recurrentes, distancia emocional o dudas sobre la relación.",
-    metaTitle: "Terapia de pareja en Madrid y online | Daniela López",
-    metaDescription:
-      "Terapia de pareja con Daniela López en Madrid y online. Sesiones para comunicación, conflictos recurrentes y seguridad relacional.",
-    heroTitle: "Terapia de pareja en Madrid y online",
-    heroSubtitle:
-      "Un espacio para revisar la comunicación, los conflictos y la forma de vincularos, con una mirada clínica clara y respetuosa.",
-    heroBadges: ["Comunicación", "Conflictos", "Vínculo de pareja"],
-    introTitle: "Cuándo puede ser útil la terapia de pareja",
+      "Para experiencias difíciles que siguen afectando a cómo te sientes, reaccionas o te relacionas.",
+    metaTitle: "Terapia para trauma psicológico en Madrid | Daniela López",
+    metaDescription: "Consulta de psicología en Chamartín, Madrid, y online. Conoce cómo planteo la primera sesión tras una experiencia difícil y cómo acordamos el ritmo de trabajo.",
+    heroTitle: "Terapia para trauma psicológico en Madrid",
+    heroSubtitle: "Podemos empezar hablando de cómo estás hoy. Tú decides qué quieres compartir y acordamos juntos el ritmo de las sesiones.",
+    heroBadges: ["Acompañamiento gradual", "Presencial y online", "Ritmo seguro"],
+    introTitle: "Qué entendemos por trauma y cuándo puede ayudarte la terapia",
     introBody:
-      "La terapia de pareja no solo sirve cuando la relación está al límite. También puede ayudar cuando hay distancia emocional, conflictos repetidos, dificultades de comunicación o dudas sobre cómo seguir cuidando el vínculo.",
+      "El trauma no depende solo de lo que ocurrió, sino de cómo esa experiencia quedó registrada en el cuerpo, las emociones y la forma de vincularte. La terapia no busca obligarte a revivir nada, sino construir primero seguridad y recursos.",
     introPoints: [
-      "Discutís siempre por lo mismo y no encontráis salida.",
-      "La distancia emocional o el desgaste se ha instalado.",
-      "Queréis entender mejor qué está pasando en la relación.",
+      "Hay experiencias del pasado que siguen afectándote en el presente.",
+      "Sientes bloqueos emocionales, hipervigilancia o respuestas intensas que te cuesta comprender.",
+      "Algunas situaciones o relaciones activan miedo, inseguridad o desregulación emocional.",
     ],
     symptoms: [
-      "Conflictos recurrentes que no terminan de resolverse.",
-      "Dificultad para hablar sin entrar en defensa o reproche.",
-      "Distancia, desconexión o soledad dentro de la relación.",
-      "Problemas de confianza, límites o acuerdos.",
-      "Desgaste por dinámicas repetitivas.",
-      "Dudas sobre continuidad o proyecto común.",
+      "Hipervigilancia o sensación constante de alerta.",
+      "Bloqueo, desconexión o dificultad para sentirte presente.",
+      "Reacciones intensas ante situaciones que te activan.",
+      "Recuerdos intrusivos o malestar difícil de nombrar.",
+      "Dificultad para confiar o sentir seguridad en vínculos.",
+      "Vergüenza, culpa o amenaza interna persistente.",
     ],
     approach: [
       {
-        title: "Comprender la dinámica relacional",
+        title: "Crear seguridad antes de profundizar",
         description:
-          "Observamos qué pasa entre vosotros, qué patrones se repiten y cómo se sostiene el conflicto o la distancia.",
+          "El trabajo empieza por generar sostén, estabilidad y recursos para que el proceso sea habitable.",
       },
       {
-        title: "Mejorar la comunicación",
+        title: "Entender el impacto sin forzar",
         description:
-          "Trabajamos para expresar necesidades, límites y emociones con más claridad y menos escalada.",
+          "Se respeta tu ritmo y no se empuja a hablar de más si aún no hay base suficiente para sostenerlo.",
       },
       {
-        title: "Tomar decisiones con más conciencia",
+        title: "Recuperar regulación y vínculo",
         description:
-          "La terapia ayuda a cuidar el vínculo o revisar hacia dónde queréis ir desde una posición menos reactiva.",
+          "El objetivo es ampliar tu sensación de seguridad interna y de libertad en relaciones y vida cotidiana.",
       },
     ],
     modality: {
       presencial:
-        "Sesiones presenciales en Chamartín para trabajar la dinámica de pareja en un entorno neutral y estructurado.",
+        "Sesiones presenciales en Chamartín cuando necesitas un entorno cuidado y una presencia terapéutica estable.",
       online:
-        "Sesiones online si necesitáis mayor flexibilidad o vivís en lugares distintos, manteniendo un encuadre claro.",
+        "Sesiones online si necesitas flexibilidad, manteniendo una mirada gradual y adaptada a tu disponibilidad de un espacio privado.",
     },
     professionalBlurb:
-      "Daniela acompaña procesos de pareja con una mirada integradora, ayudando a ordenar el conflicto sin simplificar la complejidad del vínculo.",
+      "Antes de entrar en experiencias difíciles, hablamos de qué necesitas para sentirte a salvo en consulta y de cómo avisarme si prefieres hacer una pausa.",
     professionalHighlights: [
-      "El foco está en comprender la dinámica que se repite, no en buscar culpables.",
-      "La terapia puede ayudar tanto a cuidar la relación como a tomar decisiones más conscientes.",
+      "El foco está en construir seguridad antes de entrar en contenidos difíciles.",
+      "La intervención se adapta a lo que puedes sostener en cada momento, sin exigirte ir más rápido.",
     ],
     faqs: [
       {
-        question: "¿Tiene sentido ir aunque no haya una crisis grave?",
-        answer:
-          "Sí. La terapia de pareja también puede ser útil para prevenir desgaste o entender mejor cómo estáis funcionando.",
+        question: "¿Cómo elijo entre consulta presencial y online?",
+        answer: "Podemos valorar si tienes un lugar tranquilo y privado para la videollamada o si prefieres venir al despacho de Chamartín. Puedes plantear esa duda en el primer contacto.",
       },
       {
-        question: "¿Se puede hacer terapia de pareja online?",
+        question: "¿Tengo que contar todo lo vivido desde la primera sesión?",
         answer:
-          "Sí. La modalidad online también permite trabajar la dinámica relacional con estructura y continuidad.",
+          "No. La terapia no consiste en contarlo todo de golpe. Se trabaja a partir de lo que puedas sostener y de lo que sea posible abordar.",
+      },
+      {
+        question: "¿Puede ayudar aunque no sepa si lo que viví fue traumático?",
+        answer:
+          "Sí. Si algo sigue afectando a tu forma de sentirte o vincularte, puede trabajarse aunque no tengas clara la etiqueta.",
       },
       ...commonFaqs,
     ],
     relatedTreatments: [
-      { label: "Autoestima", href: "/tratamientos/autoestima" },
       { label: "Ansiedad", href: "/tratamientos/ansiedad" },
       { label: "Duelo", href: "/tratamientos/duelo" },
+      { label: "Autoestima", href: "/tratamientos/autoestima" },
     ],
-    serviceType: ["Terapia de pareja", "Comunicación", "Vínculo"],
+    serviceType: ["Trauma psicológico", "Estrés", "Regulación emocional"],
   },
 ]
 
